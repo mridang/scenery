@@ -16,4 +16,20 @@ Tailwind 4 no longer gives `<button>` the pointer cursor, so the base layer of t
 
 Shared files are byte-identical with plumbline, chowdown, broadsheet, scenery and marshall wherever the app has them. A change to one goes to all, in the same week; the per-app files are listed in plumbline's `AGENTS.md`. A lint fix in a shared file is made once and copied, never per repository.
 
-These are the shared directories that scenery copies from plumbline: `src/lib`, `src/utils`, `test/lib` and `test/utils`, byte-identical to plumbline commit b5148ba on `master`, except `src/lib/ui` and `test/lib/ui`, which are copied from plumbline commit baabc8b (PR 101). Never edit them here; a shortfall is fixed in plumbline and recopied. Scenery-only code lives in `src/domain`, `src/app` and `src/workflows`. The site views are in `src/domain/site/views`, and the shared primitives are imported from `@/lib/ui`. The test helpers under `test/helpers` are copied from plumbline, except the ones that import app code, and `test/helpers/db/plans.ts` is scenery-only.
+These are the shared directories that scenery copies from plumbline: `src/lib`, `src/utils`, `test/lib` and `test/utils`, byte-identical to plumbline commit b5148ba on `master`, except `src/lib/ui` and `test/lib/ui`, which are copied from plumbline commit baabc8b (PR 101). Never edit them here; a shortfall is fixed in plumbline and recopied. Scenery-only code lives in `src/domain`, `src/app` and `src/workflows`. The site views are in `src/domain/views/site`, and the shared primitives are imported from `@/lib/ui`. The test helpers under `test/helpers` are copied from plumbline, except the ones that import app code, and `test/helpers/db/plans.ts` is scenery-only.
+
+## Domain layout
+
+`src/domain` is split into modules, workflows and one composition root.
+
+- `modules/<name>/` holds one capability: `model.ts`, `schema.ts`, `repository.ts`, `service.ts`, `ports.ts` where it has ports, and an `index.ts` barrel. The modules are `sources`, `movies`, `tmdb`, `torrents`, `push` and `operations`. A module imports only its own files, `@/lib` and `@/utils`, plus the platform kit below. It never imports another module, a workflow, a view, `@/domain/services`, `@/domain/db` or `@/app`, and it reads and writes only its own tables. Lint enforces this with `no-restricted-imports`.
+- `workflows/<verb-phrase>.ts` changes state in two or more modules by calling their services (`scrape-sources`, `run-operation`). A workflow never imports a repository, a schema or a view.
+- `workflows/read-*.ts` are documented read models: they keep an existing SQL join over several modules' tables and may import `@/domain/db/schema`. They read only. They are `read-catalog`, `read-pending-movies` and `read-torrent-candidates`.
+- `services.ts` is the composition root. It builds every service lazily, so a missing API key fails only the code that needs it. Callers pass the `services()` object by reference and never spread it. `db/` is used only by `services.ts` and tests.
+- `views/<feature>/` holds React views, each with a barrel that does not re-export another feature's views. Views import module barrels and workflow types. Modules and workflows never import a view. A view never imports `@/app`.
+- Controllers that call `services()` live next to their routes in `src/app`, as `_controller.ts`.
+- The Cloudflare Workflow classes in `src/workflows` are entry points, not domain workflows. Their class names, step names and sleeps must not change. `src/domain/worker-extras.ts` re-exports them for the shared `src/worker.ts` and is the one domain file allowed to import them.
+- The platform kit stays outside the modules: `http`, `images`, `transport`, `brand.ts`, `site.ts`, `seo.ts`, `format.ts`, `json.ts`. `src/domain/mcp` stays where it is.
+- A repository uses classes with constructor injection and `readonly` members, with no private methods and no mutable module state. One atomic `db.batch` may span tables, as `MovieRepository.upsertRelease` does.
+- Cross-module `.references()` are not declared in the Drizzle schema; the migrations are authoritative. `rate_limits` exists in migration 0019 but not in `schema.ts`, and there is no `limits` module.
+- Tests mirror the source path: `src/domain/modules/x/y.ts` is tested by `test/domain/modules/x/y.test.ts`.
