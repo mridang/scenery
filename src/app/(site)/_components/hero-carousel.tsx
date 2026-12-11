@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { Hero } from './hero';
-import type { ScoredMovie } from '@/domain/catalog';
+import type { ScoredMovie } from '@/domain/workflows';
 
 /**
  * Client wrapper around {@link Hero} that paginates a small slate of

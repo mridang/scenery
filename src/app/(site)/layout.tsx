@@ -1,4 +1,4 @@
-import { SiteShell } from '@/domain/site/views';
+import { SiteShell } from '@/domain/views/site';
 import type { ReactElement, ReactNode } from 'react';
 
 /** Every public and signed-in page shares the same header and footer. */

@@ -1,5 +1,5 @@
 import { formatSize } from '@/domain/format';
-import { magnetPath } from '@/domain/magnet';
+import { magnetPath } from '@/domain/modules/torrents';
 
 import { formatRuntime } from '../_lib/format';
 import {
@@ -11,7 +11,7 @@ import {
 import { posterUrl } from '../_lib/tmdb-image';
 
 import { RatingsRow } from './ratings';
-import type { ScoredMovie } from '@/domain/catalog';
+import type { ScoredMovie } from '@/domain/workflows';
 
 /** Compact "1.2 GB" / "640 MB"; null when the torrent has no measured size. */
 function fmtSizeShort(bytes: number | null): string | null {

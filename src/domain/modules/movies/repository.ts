@@ -1,0 +1,93 @@
+/**
+ * @packageDocumentation
+ *
+ * Database access for the movies module: the film rows and the release posts
+ * recorded against them.
+ */
+
+import { eq, sql } from 'drizzle-orm';
+
+import { movies, releases } from './schema';
+import type { ReleaseInput } from './model';
+import type { Database } from '@/lib/cloudflare';
+
+/**
+ * Reads and writes the `movies` and `releases` tables.
+ * @public
+ */
+export class MovieRepository {
+  public constructor(private readonly db: Database) {}
+
+  /** Upsert one release together with its parent movie row. */
+  public async upsertRelease(
+    sourceId: number,
+    release: ReleaseInput,
+    now: string,
+  ): Promise<void> {
+    const upsertMovie = this.db
+      .insert(movies)
+      .values({
+        imdb_id: release.imdbId,
+        first_seen_at: now,
+        last_seen_at: now,
+      })
+      .onConflictDoUpdate({
+        target: movies.imdb_id,
+        set: { last_seen_at: now },
+      });
+
+    const upsertReleaseRow = this.db
+      .insert(releases)
+      .values({
+        source_id: sourceId,
+        external_id: release.externalId,
+        imdb_id: release.imdbId,
+        title: release.title,
+        url: release.url,
+        posted_at: release.postedAt ?? null,
+        posted_at_raw: release.postedAtRaw ?? null,
+        categories: release.categories
+          ? JSON.stringify(release.categories)
+          : null,
+        author: release.author ?? null,
+        image_url: release.imageUrl ?? null,
+        excerpt: release.excerpt ?? null,
+        post_html: release.postHtml,
+        first_seen_at: now,
+        last_seen_at: now,
+      })
+      .onConflictDoUpdate({
+        target: [releases.source_id, releases.external_id],
+        set: {
+          imdb_id: release.imdbId,
+          title: release.title,
+          url: release.url,
+          posted_at: release.postedAt ?? null,
+          posted_at_raw: release.postedAtRaw ?? null,
+          categories: release.categories
+            ? JSON.stringify(release.categories)
+            : null,
+          author: release.author ?? null,
+          image_url: release.imageUrl ?? null,
+          excerpt: release.excerpt ?? null,
+          post_html: release.postHtml,
+          last_seen_at: now,
+        },
+      });
+
+    // Keep movies.newest_posted_at in step in the same batch. Recomputed from
+    // the movie's own releases (a handful, through releases_imdb_idx) rather
+    // than only raised, because a re-scrape can move posted_at back.
+    const refreshNewest = this.db
+      .update(movies)
+      .set({
+        newest_posted_at: sql`
+          (SELECT MAX(COALESCE(${releases.posted_at}, ${releases.first_seen_at}))
+                    FROM ${releases} WHERE ${releases.imdb_id} = ${release.imdbId})
+        `,
+      })
+      .where(eq(movies.imdb_id, release.imdbId));
+
+    await this.db.batch([upsertMovie, upsertReleaseRow, refreshNewest]);
+  }
+}

@@ -7,7 +7,7 @@ import {
 
 import { posterUrl } from '../_lib/tmdb-image';
 import { scoreColor } from '../_lib/movie-style';
-import type { ScoredMovie } from '@/domain/catalog';
+import type { ScoredMovie } from '@/domain/workflows';
 
 /** Compact size formatter used by the plan rows. */
 function fmtSize(bytes: number | null): string {

@@ -1,9 +1,9 @@
 import Link from 'next/link';
 
 import { Popover } from '@/lib/ui';
-import { languageLabel } from '@/domain/catalog/language';
+import { languageLabel } from '@/domain/workflows';
 import { buildQuery } from '../_lib/format';
-import type { LangCount, PageViewOptions } from '@/domain/catalog';
+import type { LangCount, PageViewOptions } from '@/domain/workflows';
 
 const PILL_GROUP =
   'inline-flex items-center gap-[2px] rounded-[10px] bg-white/5 p-[4px]';

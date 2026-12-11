@@ -1,4 +1,4 @@
-import { Logo } from '@/domain/site/views';
+import { Logo } from '@/domain/views/site';
 import { Container } from '@/lib/ui';
 import type { ReactElement, ReactNode } from 'react';
 

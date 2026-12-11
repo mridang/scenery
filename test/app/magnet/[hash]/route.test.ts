@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import { NextRequest } from 'next/server';
-import { resetTrackerCache } from '@/domain/magnet/magnet';
+import { resetTrackerCache } from '@/domain/modules/torrents';
 
 // The endpoint reaches the network via the transport layer; stub the
 // whole transport module so bestTrackers() reads a controlled body

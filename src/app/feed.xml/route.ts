@@ -1,10 +1,10 @@
-import { database } from '@/domain/db/client';
-import { CatalogService, parseViewOptions } from '@/domain/catalog';
-import { bestTrackers } from '@/domain/magnet';
+import { services } from '@/domain/services';
+import { ReadCatalog, parseViewOptions } from '@/domain/workflows';
+import { bestTrackers } from '@/domain/modules/torrents';
 import { genericTransport, withRetry } from '@/domain/transport';
 
 import { buildFeed } from './_lib/rss';
-import type { ScoredMovie } from '@/domain/catalog';
+import type { ScoredMovie } from '@/domain/workflows';
 import type { NextRequest } from 'next/server';
 
 export const dynamic = 'force-dynamic';
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
       ? null
       : Math.max(0, Number(budgetGbRaw)) * 1_000_000_000;
 
-  const catalog = CatalogService.fromDatabase(database());
+  const catalog = ReadCatalog.fromDatabase(services().db);
   const { movies } = await catalog.view({ lang, sort, view });
   const trackers = await bestTrackers(withRetry(genericTransport()));
 

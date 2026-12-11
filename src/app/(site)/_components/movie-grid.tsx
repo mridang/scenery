@@ -1,5 +1,5 @@
 import { MovieCardMosaic, MovieCardUniform } from './movie-card';
-import type { ScoredMovie } from '@/domain/catalog';
+import type { ScoredMovie } from '@/domain/workflows';
 
 /**
  * Either grid the catalog renders into. Mosaic interleaves a small set

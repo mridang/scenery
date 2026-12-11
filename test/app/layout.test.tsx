@@ -22,11 +22,11 @@ jest.unstable_mockModule('@/app/_fonts', () => ({
   HTML_ATTRIBUTES: { 'data-test': 'yes' },
 }));
 // eslint-disable-next-line tslop/no-module-mocking -- @/domain/site/views/service-worker is imported directly by the code under test, which has no injection point; ESM needs the module replaced before the import
-jest.unstable_mockModule('@/domain/site/views/service-worker', () => ({
+jest.unstable_mockModule('@/domain/views/site/service-worker', () => ({
   ServiceWorker: () => <i id="service-worker" />,
 }));
 // eslint-disable-next-line tslop/no-module-mocking -- @/domain/site/views/theme-script is imported directly by the code under test, which has no injection point; ESM needs the module replaced before the import
-jest.unstable_mockModule('@/domain/site/views/theme-script', () => ({
+jest.unstable_mockModule('@/domain/views/site/theme-script', () => ({
   ThemeScript: () => <i id="theme-script" />,
 }));
 

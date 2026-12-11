@@ -4,7 +4,7 @@ import { formatRuntime } from '../_lib/format';
 import { backdropUrl } from '../_lib/tmdb-image';
 
 import { RatingsRow } from './ratings';
-import type { ScoredMovie } from '@/domain/catalog';
+import type { ScoredMovie } from '@/domain/workflows';
 
 /**
  * Big editorial card sitting above the catalog grid. The "what to watch

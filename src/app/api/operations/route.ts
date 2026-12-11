@@ -6,10 +6,10 @@
  *
  * Auth: the `CRON_SECRET` as a bearer token. With no secret set (local
  * development) it is open, as the manual triggers it replaces always were. The
- * pipeline lives in the controller (`@/domain/operations/controller`).
+ * pipeline lives in the controller (`./_controller`).
  */
 
-import { operationsCollection } from '@/domain/operations/controller';
+import { operationsCollection } from './_controller';
 
 export const dynamic = 'force-dynamic';
 

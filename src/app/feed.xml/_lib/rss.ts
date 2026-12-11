@@ -7,8 +7,8 @@
 import { Feed } from 'feed';
 import { countOf, formatRating, formatSize } from '@/domain/format';
 
-import { buildMagnet } from '@/domain/magnet';
-import type { ScoredMovie } from '@/domain/catalog';
+import { buildMagnet } from '@/domain/modules/torrents';
+import type { ScoredMovie } from '@/domain/workflows';
 
 function fmtSize(bytes: number | null): string {
   if (bytes === null || bytes <= 0) {

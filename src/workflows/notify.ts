@@ -1,15 +1,12 @@
 import { WorkflowEntrypoint } from 'cloudflare:workers';
 
-import { databaseFrom } from '@/domain/db/client';
-import { errorContext } from '@/utils/tracing';
-
-import { CatalogService } from '@/domain/catalog';
-import { PushSubscriptionRepository } from '@/domain/push';
-import { PushNotifier, WebPushSender } from '@/domain/push/web';
 import { countOf } from '@/domain/format';
-import type { PushPayload, VapidConfig } from '@/domain/push/web';
-import type { ScoredMovie } from '@/domain/catalog';
+import { servicesOf } from '@/domain/services';
+import { ReadCatalog } from '@/domain/workflows';
+import { errorContext } from '@/utils/tracing';
 import type { Database } from '@/domain/db/client';
+import type { PushPayload } from '@/domain/modules/push';
+import type { ScoredMovie } from '@/domain/workflows';
 import type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -44,7 +41,7 @@ export class NotifyWorkflow extends WorkflowEntrypoint<
     const retry = { retries: { limit: 3, delay: '10 seconds' } } as const;
 
     const picks = await step.do('pick-top-5', async () =>
-      pickTopFiveNew(databaseFrom(this.env.DB)),
+      pickTopFiveNew(servicesOf(this.env).db),
     );
     if (picks.length === 0) {
       // Empty catalog (nothing to ever send).
@@ -54,18 +51,11 @@ export class NotifyWorkflow extends WorkflowEntrypoint<
     const payload = buildPayload(picks);
 
     const subscriptions = await step.do('list-subscriptions', async () =>
-      new PushSubscriptionRepository(databaseFrom(this.env.DB)).listAll(),
+      servicesOf(this.env).push.list(),
     );
     if (subscriptions.length === 0) {
       return { skipped: 'no subscribers', sent: 0 };
     }
-
-    const vapid: VapidConfig = {
-      publicKey: this.env.VAPID_PUBLIC_KEY,
-      privateKey: this.env.VAPID_PRIVATE_KEY,
-      subject: this.env.VAPID_SUBJECT,
-    };
-    const sender = new WebPushSender(vapid);
 
     // Each send is its own checkpointed step: a transient push-service error
     // retries just that one, and a 404/410 drops only that subscription.
@@ -76,11 +66,10 @@ export class NotifyWorkflow extends WorkflowEntrypoint<
           `send:${shortKey(subscription.endpoint)}`,
           retry,
           async () => {
-            const notifier = new PushNotifier(
-              sender,
-              new PushSubscriptionRepository(databaseFrom(this.env.DB)),
+            const outcome = await servicesOf(this.env).push.deliver(
+              subscription,
+              payload,
             );
-            const outcome = await notifier.deliver(subscription, payload);
             return outcome.delivered;
           },
         );
@@ -94,7 +83,7 @@ export class NotifyWorkflow extends WorkflowEntrypoint<
 }
 
 async function pickTopFiveNew(db: Database): Promise<readonly ScoredMovie[]> {
-  const catalog = CatalogService.fromDatabase(db);
+  const catalog = ReadCatalog.fromDatabase(db);
   const view = await catalog.view({
     lang: 'all',
     sort: 'score',
