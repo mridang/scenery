@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { isOperator } from '@/domain/operations/operator';
+import { isOperator } from '@/app/api/operations/_operator';
 
 describe('isOperator', () => {
   it('lets every caller through when no secret is set, for local development', () => {

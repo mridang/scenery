@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { CatalogService } from '@/domain/catalog/service';
+import { ReadCatalog } from '@/domain/workflows/read-catalog';
 import type {
   CatalogReader,
   CatalogStats,
@@ -102,8 +102,8 @@ class FakeReader implements CatalogReader {
   }
 }
 
-describe('CatalogService delegations', () => {
-  const svc = new CatalogService(new FakeReader([]));
+describe('ReadCatalog delegations', () => {
+  const svc = new ReadCatalog(new FakeReader([]));
 
   it('forwards stats from the reader', async () => {
     const stats = await svc.stats();
@@ -122,10 +122,10 @@ describe('CatalogService delegations', () => {
   });
 });
 
-describe('CatalogService.view — strategy is delegated to SQL', () => {
+describe('ReadCatalog.view — strategy is delegated to SQL', () => {
   it('forwards the (lang, sort, view) selection strategy to the reader', async () => {
     const reader = new FakeReader([scoredRow()]);
-    const svc = new CatalogService(reader);
+    const svc = new ReadCatalog(reader);
     await svc.view({ lang: 'fr', sort: 'score', view: 'plan' });
     expect(reader.lastArgs).toEqual({
       lang: 'fr',
@@ -139,7 +139,7 @@ describe('CatalogService.view — strategy is delegated to SQL', () => {
       scoredRow({ imdb_id: 'tt-a', score: 10 }),
       scoredRow({ imdb_id: 'tt-b', score: 99 }),
     ]);
-    const svc = new CatalogService(reader);
+    const svc = new ReadCatalog(reader);
     const { movies } = await svc.view({
       lang: 'all',
       sort: 'score',
@@ -150,14 +150,14 @@ describe('CatalogService.view — strategy is delegated to SQL', () => {
   });
 });
 
-describe('CatalogService.view — prestige labels', () => {
+describe('ReadCatalog.view — prestige labels', () => {
   it('maps matched prestige ids to distinct studio labels', async () => {
     const reader = new FakeReader([
       scoredRow({ imdb_id: 'tt-mgm', prestige_ids: '[210099]' }),
       scoredRow({ imdb_id: 'tt-hbo', prestige_ids: '[3268,7429]' }), // both HBO
       scoredRow({ imdb_id: 'tt-none', prestige_ids: null }),
     ]);
-    const svc = new CatalogService(reader);
+    const svc = new ReadCatalog(reader);
     const { movies } = await svc.view({
       lang: 'all',
       sort: 'date',
@@ -169,7 +169,7 @@ describe('CatalogService.view — prestige labels', () => {
   });
 });
 
-describe('CatalogService.view — genre and cast resolution', () => {
+describe('ReadCatalog.view — genre and cast resolution', () => {
   it('resolves genre ids to names and parses the cast list', async () => {
     const reader = new FakeReader([
       scoredRow({
@@ -178,7 +178,7 @@ describe('CatalogService.view — genre and cast resolution', () => {
         top_cast: '[{"name":"Ada"},{"name":"Bo"},{"noname":true}]',
       }),
     ]);
-    const svc = new CatalogService(reader);
+    const svc = new ReadCatalog(reader);
     const { movies } = await svc.view({
       lang: 'all',
       sort: 'date',
@@ -192,7 +192,7 @@ describe('CatalogService.view — genre and cast resolution', () => {
     const reader = new FakeReader([
       scoredRow({ tmdb_genre_ids: null, top_cast: 'not json' }),
     ]);
-    const svc = new CatalogService(reader);
+    const svc = new ReadCatalog(reader);
     const { movies } = await svc.view({
       lang: 'all',
       sort: 'date',
@@ -203,12 +203,12 @@ describe('CatalogService.view — genre and cast resolution', () => {
   });
 });
 
-describe('CatalogService.view — catalog view', () => {
+describe('ReadCatalog.view — catalog view', () => {
   it('carries the SQL running total but always fits with no plan summary', async () => {
     const reader = new FakeReader([
       scoredRow({ cum_size_bytes: 999, fits: 0 }),
     ]);
-    const svc = new CatalogService(reader);
+    const svc = new ReadCatalog(reader);
     const { movies, plan } = await svc.view({
       lang: 'all',
       sort: 'date',
@@ -222,14 +222,14 @@ describe('CatalogService.view — catalog view', () => {
   });
 });
 
-describe('CatalogService.view — plan view surfaces the SQL budget', () => {
+describe('ReadCatalog.view — plan view surfaces the SQL budget', () => {
   it('passes through cum_size_bytes / fits and tallies the plan summary', async () => {
     const reader = new FakeReader([
       scoredRow({ imdb_id: 'tt-1', cum_size_bytes: 400, fits: 1 }),
       scoredRow({ imdb_id: 'tt-2', cum_size_bytes: 900, fits: 1 }),
       scoredRow({ imdb_id: 'tt-3', cum_size_bytes: 1500, fits: 0 }),
     ]);
-    const svc = new CatalogService(reader);
+    const svc = new ReadCatalog(reader);
     const { movies, plan } = await svc.view({
       lang: 'all',
       sort: 'date',

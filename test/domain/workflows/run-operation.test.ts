@@ -1,100 +1,117 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it } from '@jest/globals';
 import { z } from 'zod';
-import type { Database } from '@/domain/db/client';
 
-import type { OperationRequest } from '@/domain/operations/types';
+import { databaseFrom } from '@/domain/db/client';
+import { MovieRepository } from '@/domain/modules/movies';
+import {
+  OperationRepository,
+  OperationsService,
+} from '@/domain/modules/operations';
+import { runOperation } from '@/domain/workflows';
+import { APP_MIGRATIONS } from '../../helpers/db/migrations';
+import { sqliteD1 } from '../../helpers/db/sqlite-d1';
+import type { OperationDeps, OperationRequest } from '@/domain/workflows';
 
 const calls: string[] = [];
+let deps: OperationDeps;
 
-const sweepPending = jest.fn(async (limit: number) => ({
-  scanned: limit,
-  found: 1,
-  notFound: 2,
-  errored: 3,
-}));
-// eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/domain/omdb', () => ({
-  OmdbEnricher: class {
-    public sweepPending = sweepPending;
-  },
-}));
+const result = z.record(z.string(), z.unknown());
 
-const runPages = jest.fn(
-  async (opts: { sourceSlug: string; pageNumbers: number[] }) => {
-    calls.push(`scrape:${opts.sourceSlug}:${opts.pageNumbers.join(',')}`);
-    if (opts.sourceSlug === 'ddlvalley') {
-      throw new Error('blocked');
-    }
-    return [{ page: 1 }];
-  },
-);
-// eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/domain/scraping', () => ({
-  ScrapeOrchestrator: class {
-    public run = runPages;
-  },
-  ScrapingRepository: class {},
-}));
-// eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/domain/scraping/sources', () => ({
-  buildSources: () => ({ scnsrc: {}, ddlvalley: {} }),
-}));
-// eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/domain/tmdb', () => ({
-  buildEnricher: () => ({
-    ensureGenres: async () => calls.push('enrich'),
-    listPendingMovieIds: async () => ['tt1', 'tt2'],
-    enrichMovie: async () => undefined,
-    backfillFromRawCredits: async () => undefined,
-    listPendingPeopleIds: async () => [7],
-    enrichPerson: async () => undefined,
-    recomputeTalentScoresPublic: async () => 4,
-  }),
-}));
-const lookups = jest.fn(
-  async (_db: unknown, opts: { providers: readonly unknown[] }) => {
-    calls.push(`torrents:${opts.providers.length}`);
-    return { looked_up: opts.providers.length };
-  },
-);
-// eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/domain/torrents/lookup', () => ({
-  ApibayProvider: class {},
-  TorrentioProvider: class {},
-  defaultProviders: () => [{}, {}, {}],
-}));
-// eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/domain/torrents', () => ({
-  runTorrentLookups: lookups,
-}));
-// eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/domain/transport', () => ({
-  browserTransport: () => fetch,
-  genericTransport: () => fetch,
-  proxyTransport: () => fetch,
-  withRetry: (transport: typeof fetch) => transport,
-}));
-
-const { runOperation } = await import('@/domain/operations/run');
-
-/** The workflow instance the stand-in creates. */
-interface Instance {
-  readonly id: string;
-  readonly status: () => Promise<{ status: string }>;
+/** The operation as logged, with its result read back as an object. */
+async function run(request: OperationRequest) {
+  const row = await runOperation(request, deps);
+  return {
+    status: row.status,
+    result: result.parse(JSON.parse(row.result ?? '{}')),
+  };
 }
-const create = jest.fn<(options: unknown) => Promise<Instance>>(async () => ({
-  id: 'inst-1',
-  status: async () => ({ status: 'queued' }),
-}));
-const deps = {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the mocked operation modules never use the database, so an empty object stands in for the Drizzle client
-  db: {} as unknown as Database,
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the operations under test read only the NOTIFY_WORKFLOW and OMDB_API_KEY bindings, so a partial env stands in for the whole Worker env
-  env: {
-    NOTIFY_WORKFLOW: { create },
-    OMDB_API_KEY: 'k',
-  } as unknown as CloudflareEnv,
-};
+
+beforeEach(async () => {
+  calls.length = 0;
+  const built = sqliteD1(...APP_MIGRATIONS);
+  const db = databaseFrom(built.d1);
+  const old = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
+  await new MovieRepository(db).upsertRelease(
+    1,
+    {
+      externalId: 'a',
+      imdbId: 'tt1',
+      title: 'a',
+      url: 'u',
+      postHtml: '',
+      postedAt: old,
+    },
+    old,
+  );
+  deps = {
+    db,
+    operations: new OperationsService(new OperationRepository(db)),
+    sources: {
+      slugs: () => ['scnsrc', 'ddlvalley'],
+      scrapePage: async (slug, page) => {
+        calls.push(`scrape:${slug}:${page}`);
+        if (slug === 'ddlvalley') {
+          throw new Error('blocked');
+        }
+        return {
+          sourceId: 1,
+          releases: [],
+          result: { pageNumber: page, attemptNumber: 1, status: 'success' },
+        };
+      },
+    },
+    movies: { recordRelease: async () => undefined },
+    tmdb: {
+      ensureGenres: async () => {
+        calls.push('enrich');
+      },
+      enrichMovie: async () => 'found',
+      backfillFromRawCredits: async () => 0,
+      listPendingPeopleIds: async () => [7],
+      enrichPerson: async () => true,
+      recomputeTalentScoresPublic: async () => 4,
+    },
+    omdb: {
+      sweepPending: async (limit) => ({
+        scanned: limit,
+        found: 1,
+        notFound: 2,
+        errored: 3,
+      }),
+    },
+    torrents: {
+      lookupMany: async (request) => {
+        calls.push(
+          `torrents:${request.imdbIds.join(',')}:${request.providers.length}`,
+        );
+        return {
+          scanned: request.imdbIds.length,
+          success: 0,
+          empty: 0,
+          errors: 0,
+          totalStored: 0,
+          skippedTooFresh: request.skippedTooFresh,
+          byProvider: {},
+          exhausted: false,
+        };
+      },
+    },
+    torrentProviders: {
+      forOperator: (names) =>
+        (names ?? ['apibay', 'torrentio', 'apibay']).map((name) => ({
+          name: name === 'torrentio' ? 'torrentio' : 'apibay',
+          search: async () => ({
+            status: 'empty',
+            torrents: [],
+            rawResponse: '',
+          }),
+        })),
+    },
+    notify: {
+      start: async () => ({ instance_id: 'inst-1', status: 'queued' }),
+    },
+  };
+});
 
 const pipeline = (
   parameters: Partial<
@@ -109,80 +126,85 @@ const pipeline = (
   },
 });
 
-beforeEach(() => {
-  calls.length = 0;
-  jest.clearAllMocks();
-});
-
 describe('runOperation', () => {
   it('sweeps OMDB for the limit asked and reports it in snake_case', async () => {
     expect(
-      await runOperation(
-        { type: 'omdb_backfill', parameters: { limit: 9 } },
-        deps,
-      ),
-    ).toEqual({ limit: 9, scanned: 9, found: 1, not_found: 2, errored: 3 });
+      await run({ type: 'omdb_backfill', parameters: { limit: 9 } }),
+    ).toEqual({
+      status: 'succeeded',
+      result: { limit: 9, scanned: 9, found: 1, not_found: 2, errored: 3 },
+    });
   });
 
   it('starts the notify workflow and reports its instance', async () => {
-    expect(
-      await runOperation({ type: 'push_trigger', parameters: {} }, deps),
-    ).toEqual({ instance_id: 'inst-1', status: { status: 'queued' } });
-    expect(create).toHaveBeenCalledWith({ params: {} });
+    expect(await run({ type: 'push_trigger', parameters: {} })).toEqual({
+      status: 'succeeded',
+      result: { instance_id: 'inst-1', status: 'queued' },
+    });
+  });
+
+  it('logs a failed operation with its error', async () => {
+    deps = {
+      ...deps,
+      notify: {
+        start: async () => {
+          throw new Error('no workflow');
+        },
+      },
+    };
+    expect(await run({ type: 'push_trigger', parameters: {} })).toEqual({
+      status: 'failed',
+      result: { error: 'no workflow' },
+    });
   });
 
   it('runs every step of a pipeline by default, on page 1 of every source', async () => {
-    const result = await runOperation(pipeline({}), deps);
+    const { result: outcome } = await run(pipeline({}));
     expect(calls).toEqual([
       'scrape:scnsrc:1',
       'scrape:ddlvalley:1',
       'enrich',
-      'torrents:3',
+      'torrents:tt1:3',
     ]);
-    expect(result).toMatchObject({
+    expect(outcome).toMatchObject({
       sources: ['scnsrc', 'ddlvalley'],
-      enrich: { movies: 2, people: 1, talent_scored: 4 },
-      torrents: { looked_up: 3 },
+      enrich: { movies: 1, people: 1, talent_scored: 4 },
+      torrents: { scanned: 1 },
     });
-    expect(typeof result['started_at']).toBe('string');
-    expect(typeof result['finished_at']).toBe('string');
+    expect(typeof outcome['started_at']).toBe('string');
+    expect(typeof outcome['finished_at']).toBe('string');
   });
 
   it('keeps going when one source fails, and says what went wrong with it', async () => {
-    const result = z
-      .object({
-        pages: z.record(z.string(), z.unknown()),
-        enrich: z.unknown().optional(),
-      })
-      .parse(await runOperation(pipeline({ steps: ['scrape'] }), deps));
-    expect(result.pages).toEqual({
-      scnsrc: [{ page: 1 }],
+    const { result: outcome } = await run(pipeline({ steps: ['scrape'] }));
+    expect(outcome['pages']).toEqual({
+      scnsrc: [{ pageNumber: 1, attemptNumber: 1, status: 'success' }],
       ddlvalley: { error: 'blocked' },
     });
-    expect(result.enrich).toBeUndefined();
+    expect(outcome['enrich']).toBeUndefined();
   });
 
   it('backfills the pages asked for, for just the source asked for', async () => {
-    await runOperation(
+    await run(
       pipeline({ source: 'scnsrc', backfill_pages: 3, steps: ['scrape'] }),
-      deps,
     );
-    expect(calls).toEqual(['scrape:scnsrc:1,2,3']);
+    expect(calls).toEqual([
+      'scrape:scnsrc:1',
+      'scrape:scnsrc:2',
+      'scrape:scnsrc:3',
+    ]);
   });
 
   it('runs only the steps asked for', async () => {
-    await runOperation(pipeline({ steps: ['enrich'] }), deps);
+    await run(pipeline({ steps: ['enrich'] }));
     expect(calls).toEqual(['enrich']);
     calls.length = 0;
-    await runOperation(pipeline({ steps: ['torrents'] }), deps);
-    expect(calls).toEqual(['torrents:3']);
+    await run(pipeline({ steps: ['torrents'] }));
+    expect(calls).toEqual(['torrents:tt1:3']);
   });
 
   it('asks only the torrent providers named', async () => {
-    await runOperation(
-      pipeline({ steps: ['torrents'], torrent_providers: ['apibay'] }),
-      deps,
-    );
-    expect(calls).toEqual(['torrents:1']);
+    await run(pipeline({ steps: ['torrents'], torrent_providers: ['apibay'] }));
+    expect(calls).toEqual(['torrents:tt1:1']);
   });
 });

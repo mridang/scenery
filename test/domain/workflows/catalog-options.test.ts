@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import {
   parsePageViewOptions,
   parseViewOptions,
-} from '@/domain/workflows';
+} from '@/domain/workflows/catalog-options';
 
 describe('parseViewOptions', () => {
   it('applies the defaults when nothing is supplied', () => {

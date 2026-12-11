@@ -4,7 +4,7 @@ import {
   labelsForPrestigeIds,
   PRESTIGE_IDS,
   PRESTIGE_LABELS,
-} from '@/domain/workflows';
+} from '@/domain/workflows/catalog-prestige';
 
 describe('labelsForPrestigeIds', () => {
   it('returns [] for null', () => {

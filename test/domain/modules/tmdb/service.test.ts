@@ -1,14 +1,14 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { TmdbEnricher } from '@/domain/tmdb/enricher';
+import { TmdbService } from '@/domain/modules/tmdb';
 import type { Result } from '@/domain/http/client';
-import type { TmdbClient } from '@/domain/tmdb/client/client';
-import type { TmdbRepository } from '@/domain/tmdb/repository';
+import type { TmdbClient } from '@/domain/modules/tmdb/client/client';
+import type { TmdbRepository } from '@/domain/modules/tmdb';
 import type {
   TmdbFindResponse,
   TmdbMovieResponse,
   TmdbPersonResponse,
-} from '@/domain/tmdb/client';
+} from '@/domain/modules/tmdb/client';
 
 const TMDB_GENRES_ERROR = /tmdb genres/u;
 
@@ -74,13 +74,13 @@ function fakeClient(stubs: Partial<TmdbClient>): TmdbClient {
   return stubs as unknown as TmdbClient;
 }
 
-describe('TmdbEnricher.enrichMovie', () => {
+describe('TmdbService.enrichMovie', () => {
   it('records an error and returns "error" when /find fails', async () => {
     const { repo, calls } = fakeRepo();
     const client = fakeClient({
       findByImdb: async () => fail('http 500', 'boom'),
     });
-    const enricher = new TmdbEnricher(client, repo);
+    const enricher = new TmdbService(client, repo);
 
     const verdict = await enricher.enrichMovie('tt1');
 
@@ -98,7 +98,7 @@ describe('TmdbEnricher.enrichMovie', () => {
     const client = fakeClient({
       findByImdb: async () => ok(empty, '{"movie_results":[]}'),
     });
-    const enricher = new TmdbEnricher(client, repo);
+    const enricher = new TmdbService(client, repo);
 
     const verdict = await enricher.enrichMovie('tt2');
 
@@ -117,7 +117,7 @@ describe('TmdbEnricher.enrichMovie', () => {
       findByImdb: async () => ok(find),
       getMovieWithCredits: async () => ok(movie, '{"runtime":148}'),
     });
-    const enricher = new TmdbEnricher(client, repo);
+    const enricher = new TmdbService(client, repo);
 
     const verdict = await enricher.enrichMovie('tt1375666');
 
@@ -143,7 +143,7 @@ describe('TmdbEnricher.enrichMovie', () => {
       findByImdb: async () => ok(find),
       getMovieWithCredits: async () => fail('http 502', 'gateway'),
     });
-    const enricher = new TmdbEnricher(client, repo);
+    const enricher = new TmdbService(client, repo);
 
     const verdict = await enricher.enrichMovie('tt9');
 
@@ -156,13 +156,13 @@ describe('TmdbEnricher.enrichMovie', () => {
   });
 });
 
-describe('TmdbEnricher.enrichPerson', () => {
+describe('TmdbService.enrichPerson', () => {
   it('returns false and persists nothing when the person fetch fails', async () => {
     const { repo, calls } = fakeRepo();
     const client = fakeClient({
       getPersonWithCredits: async () => fail('http 500'),
     });
-    const enricher = new TmdbEnricher(client, repo);
+    const enricher = new TmdbService(client, repo);
 
     const okFlag = await enricher.enrichPerson(287);
 
@@ -183,7 +183,7 @@ describe('TmdbEnricher.enrichPerson', () => {
     const client = fakeClient({
       getPersonWithCredits: async () => ok(person, '{}'),
     });
-    const enricher = new TmdbEnricher(client, repo);
+    const enricher = new TmdbService(client, repo);
 
     const okFlag = await enricher.enrichPerson(287);
 
@@ -205,13 +205,13 @@ describe('TmdbEnricher.enrichPerson', () => {
   });
 });
 
-describe('TmdbEnricher.refreshGenres', () => {
+describe('TmdbService.refreshGenres', () => {
   it('throws when the genre fetch fails', async () => {
     const { repo } = fakeRepo({ upsertGenre: async () => {} });
     const client = fakeClient({
       getMovieGenres: async () => fail('http 500'),
     });
-    const enricher = new TmdbEnricher(client, repo);
+    const enricher = new TmdbService(client, repo);
 
     await expect(enricher.refreshGenres()).rejects.toThrow(TMDB_GENRES_ERROR);
   });
@@ -230,7 +230,7 @@ describe('TmdbEnricher.refreshGenres', () => {
           { id: 35, name: 'Comedy' },
         ]),
     });
-    const enricher = new TmdbEnricher(client, repo);
+    const enricher = new TmdbService(client, repo);
 
     const n = await enricher.refreshGenres();
 

@@ -4,7 +4,7 @@ import {
   endpointForId,
   isSubscriptionId,
   subscriptionId,
-} from '@/domain/modules/push';
+} from '@/domain/modules/push/web/subscription-id';
 
 describe('subscriptionId', () => {
   it('is the lowercase hex SHA-256 of the endpoint', async () => {

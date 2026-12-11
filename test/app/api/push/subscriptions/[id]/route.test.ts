@@ -8,7 +8,7 @@ jest.unstable_mockModule('@/domain/db/client', () => ({
   database: () => ({}),
 }));
 // eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/domain/push/repository', () => ({
+jest.unstable_mockModule('@/domain/modules/push', () => ({
   PushSubscriptionRepository: class {
     public async removeById(id: string) {
       for (const endpoint of store) {

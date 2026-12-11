@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { TmdbClient } from '@/domain/tmdb/client/client';
-import type { TmdbFindResponse } from '@/domain/tmdb/client';
+import { TmdbClient } from '@/domain/modules/tmdb/client/client';
+import type { TmdbFindResponse } from '@/domain/modules/tmdb/client';
 
 const API_KEY_OPTION = /apiKey/u;
 

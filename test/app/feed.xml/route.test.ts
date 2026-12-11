@@ -34,7 +34,7 @@ jest.unstable_mockModule('@/domain/transport', () => {
   };
 });
 
-const { ScrapingRepository } = await import('@/domain/scraping/repository');
+const { MovieRepository } = await import('@/domain/modules/movies');
 const { GET } = await import('@/app/feed.xml/route');
 
 function req(url: string): NextRequest {
@@ -63,7 +63,7 @@ describe('GET /feed.xml', () => {
       throw new Error('the scnsrc source is not seeded');
     }
 
-    const repo = new ScrapingRepository(databaseFrom(d1));
+    const repo = new MovieRepository(databaseFrom(d1));
     await repo.upsertRelease(
       src.id,
       {

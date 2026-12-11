@@ -4,7 +4,7 @@ import {
   detectHdr,
   detectQuality,
   detectRemux,
-} from '@/domain/torrents/lookup/parsing';
+} from '@/domain/modules/torrents/lookup/parsing';
 
 describe('detectQuality', () => {
   it('detects 2160p, 4K and UHD as 2160p', () => {

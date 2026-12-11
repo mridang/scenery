@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from '@jest/globals';
 import { databaseFrom } from '@/domain/db/client';
 
-import { CatalogRepository } from '@/domain/catalog/repository';
-import { ScrapingRepository } from '@/domain/scraping/repository';
+import { CatalogQueries } from '@/domain/workflows/read-catalog-sql';
+import { MovieRepository } from '@/domain/modules/movies';
+import { SourcesRepository } from '@/domain/modules/sources';
 import { APP_MIGRATIONS } from '../../helpers/db/migrations';
 import { sqliteD1 } from '../../helpers/db/sqlite-d1';
 import { queryPlan, recordStatements } from '../../helpers/db/plans';
@@ -14,7 +15,7 @@ const COLLATOR = new Intl.Collator();
 /**
  * Tests for the catalog read model: the language filter, the
  * counters, and the all-SQL scoring / tier / prestige / 1 TB-budget
- * query. Seeds via ScrapingRepository so the joins are realistic.
+ * query. Seeds via MovieRepository so the joins are realistic.
  */
 let d1: D1Database;
 let raw: DatabaseSync;
@@ -33,9 +34,8 @@ async function seedRelease(
   imdb: string,
   postedAt: string,
 ): Promise<void> {
-  const scraping = new ScrapingRepository(db);
-  const sourceId = (await scraping.findSource('scnsrc'))!.id;
-  await scraping.upsertRelease(
+  const sourceId = (await new SourcesRepository(db).findSource('scnsrc'))!.id;
+  await new MovieRepository(db).upsertRelease(
     sourceId,
     {
       externalId: extension,
@@ -49,7 +49,7 @@ async function seedRelease(
   );
 }
 
-describe('CatalogRepository (SQLite-backed D1)', () => {
+describe('CatalogQueries (SQLite-backed D1)', () => {
   it('loadMovies filters by language and loadStats counts the catalog', async () => {
     await seedRelease('en-1', 'tt2000001', '2026-06-01T00:00:00Z');
     await seedRelease('hi-1', 'tt2000002', '2026-06-02T00:00:00Z');
@@ -64,7 +64,7 @@ describe('CatalogRepository (SQLite-backed D1)', () => {
       .bind('tt2000001')
       .run();
 
-    const catalog = new CatalogRepository(db);
+    const catalog = new CatalogQueries(db);
 
     const all = await catalog.loadMovies('all', 'date', 'catalog');
     expect(
@@ -111,7 +111,7 @@ describe('CatalogRepository (SQLite-backed D1)', () => {
         .bind('tt3000002'),
     ]);
 
-    const catalog = new CatalogRepository(db);
+    const catalog = new CatalogQueries(db);
     const rows = await catalog.loadMovies('all', 'score', 'catalog');
 
     expect(rows.map((r) => r.imdb_id)).toEqual(['tt3000001', 'tt3000002']);
@@ -150,7 +150,7 @@ describe('CatalogRepository (SQLite-backed D1)', () => {
         .bind('tt4000002', big),
     ]);
 
-    const catalog = new CatalogRepository(db);
+    const catalog = new CatalogQueries(db);
     const rows = await catalog.loadMovies('all', 'date', 'plan');
 
     expect(rows.map((r) => r.imdb_id)).toEqual(['tt4000001', 'tt4000002']);
@@ -170,7 +170,7 @@ describe('CatalogRepository (SQLite-backed D1)', () => {
       )
       .run();
 
-    const movies = await new CatalogRepository(db).loadMovies(
+    const movies = await new CatalogQueries(db).loadMovies(
       'all',
       'date',
       'catalog',
@@ -190,7 +190,7 @@ describe('CatalogRepository (SQLite-backed D1)', () => {
 
   it('loadMovies computes its base rows once, not once per use', async () => {
     const { d1: recorded, statements } = recordStatements(d1);
-    await new CatalogRepository(databaseFrom(recorded)).loadMovies(
+    await new CatalogQueries(databaseFrom(recorded)).loadMovies(
       'all',
       'date',
       'catalog',
@@ -202,7 +202,7 @@ describe('CatalogRepository (SQLite-backed D1)', () => {
 
   it("loadMovies looks up each movie's torrents at most twice", async () => {
     const { d1: recorded, statements } = recordStatements(d1);
-    await new CatalogRepository(databaseFrom(recorded)).loadMovies(
+    await new CatalogQueries(databaseFrom(recorded)).loadMovies(
       'all',
       'date',
       'catalog',
@@ -220,14 +220,14 @@ describe('CatalogRepository (SQLite-backed D1)', () => {
     'tmdb_movies_fetched_idx',
   ])('loadLastUpdate reads its newest row through %s', async (index) => {
     const { d1: recorded, statements } = recordStatements(d1);
-    await new CatalogRepository(databaseFrom(recorded)).loadLastUpdate();
+    await new CatalogQueries(databaseFrom(recorded)).loadLastUpdate();
     const plans = statements.flatMap((sql) => queryPlan(raw, sql));
     expect(plans.some((line) => line.includes(index))).toBe(true);
   });
 
   it('loadLastUpdate needs no temporary sort', async () => {
     const { d1: recorded, statements } = recordStatements(d1);
-    await new CatalogRepository(databaseFrom(recorded)).loadLastUpdate();
+    await new CatalogQueries(databaseFrom(recorded)).loadLastUpdate();
     const plans = statements.flatMap((sql) => queryPlan(raw, sql));
     expect(plans.filter((line) => line.includes('TEMP B-TREE'))).toEqual([]);
   });
@@ -241,7 +241,7 @@ describe('CatalogRepository (SQLite-backed D1)', () => {
     'loadMovies(%s, %s, %s) uses no first_seen_at index; there is none to use',
     async (lang, sort, view) => {
       const { d1: recorded, statements } = recordStatements(d1);
-      await new CatalogRepository(databaseFrom(recorded)).loadMovies(
+      await new CatalogQueries(databaseFrom(recorded)).loadMovies(
         lang,
         sort,
         view,

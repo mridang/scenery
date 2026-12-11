@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from '@jest/globals';
 import { databaseFrom } from '@/domain/db/client';
 
-import { OmdbRepository } from '@/domain/omdb/repository';
-import { APP_MIGRATIONS } from '../../helpers/db/migrations';
-import { sqliteD1 } from '../../helpers/db/sqlite-d1';
-import { queryPlan, recordStatements } from '../../helpers/db/plans';
+import { OmdbRepository } from '@/domain/modules/tmdb/omdb/repository';
+import { APP_MIGRATIONS } from '../../../../helpers/db/migrations';
+import { sqliteD1 } from '../../../../helpers/db/sqlite-d1';
+import { queryPlan, recordStatements } from '../../../../helpers/db/plans';
 import type { Database } from '@/domain/db/client';
 import type { DatabaseSync } from 'node:sqlite';
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { ApibayProvider } from '@/domain/torrents/lookup/providers/apibay';
+import { ApibayProvider } from '@/domain/modules/torrents/lookup/providers/apibay';
 
 const transportOf =
   (body: unknown, init: { status?: number } = {}): typeof fetch =>

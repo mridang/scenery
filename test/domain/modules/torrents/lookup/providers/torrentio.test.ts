@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { TorrentioProvider } from '@/domain/torrents/lookup/providers/torrentio';
+import { TorrentioProvider } from '@/domain/modules/torrents/lookup/providers/torrentio';
 
 const transportOf =
   (body: unknown, init: { status?: number } = {}): typeof fetch =>

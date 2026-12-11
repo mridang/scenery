@@ -7,7 +7,7 @@ import {
   isValidInfoHash,
   magnetPath,
   resetTrackerCache,
-} from '@/domain/modules/torrents';
+} from '@/domain/modules/torrents/magnet';
 
 describe('isValidInfoHash', () => {
   it('accepts 40-char hex (v1) hashes', () => {

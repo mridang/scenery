@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { databaseFrom } from '@/domain/db/client';
 
 import { GET } from '@/app/api/operations/[id]/route';
-import { OperationRepository } from '@/domain/operations/repository';
+import { OperationRepository } from '@/domain/modules/operations';
 import { APP_MIGRATIONS } from '../../../../helpers/db/migrations';
 import {
   installCloudflareContext,

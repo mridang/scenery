@@ -1,64 +1,25 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it } from '@jest/globals';
 
-import { ScrapeOrchestrator } from '@/domain/scraping/orchestrator';
-import type { ScrapingRepository } from '@/domain/scraping/repository';
+import { databaseFrom } from '@/domain/db/client';
+import { SourcesRepository, SourcesService } from '@/domain/modules/sources';
+import { APP_MIGRATIONS } from '../../../helpers/db/migrations';
+import { sqliteD1 } from '../../../helpers/db/sqlite-d1';
 import type {
   ExtractedRelease,
   FetchResult,
   Source,
   SourceSlug,
-} from '@/domain/scraping/sources/types';
+} from '@/domain/modules/sources';
+import type { DatabaseSync } from 'node:sqlite';
 
-/** The stand-in repository and what the orchestrator did to it. */
-interface FakeRepo {
-  readonly repo: ScrapingRepository;
-  readonly upserts: { sourceId: number; release: ExtractedRelease }[];
-  readonly failed: unknown[];
-  readonly snapshots: unknown[];
-  readonly successful: unknown[];
-}
+let raw: DatabaseSync;
+let repo: SourcesRepository;
 
-/**
- * A minimal in-memory stand-in for {@link ScrapingRepository}. The
- * orchestrator only calls the methods overridden below; everything else
- * stays unimplemented because it is never reached on these paths.
- */
-function fakeRepo(overrides: Partial<ScrapingRepository> = {}): FakeRepo {
-  const upserts: { sourceId: number; release: ExtractedRelease }[] = [];
-  const failed: unknown[] = [];
-  const snapshots: unknown[] = [];
-  const successful: unknown[] = [];
-
-  const base: Partial<ScrapingRepository> = {
-    findSource: jest.fn(async () => ({ id: 7, slug: 'scnsrc' })),
-    nextAttemptNumber: jest.fn(async () => 1),
-    insertFailedAttempt: jest.fn(async (opts: unknown) => {
-      failed.push(opts);
-    }),
-    insertSnapshot: jest.fn(async (opts: unknown) => {
-      snapshots.push(opts);
-      return 100 + snapshots.length;
-    }),
-    insertSuccessfulAttempt: jest.fn(async (opts: unknown) => {
-      successful.push(opts);
-    }),
-    upsertRelease: jest.fn(
-      async (sourceId: number, extracted: ExtractedRelease) => {
-        upserts.push({ sourceId, release: extracted });
-      },
-    ),
-    ...overrides,
-  };
-
-  return {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the repository is a class with a private database handle, so a partial in-memory stand-in with only the methods the orchestrator calls cannot be proven to be one
-    repo: base as unknown as ScrapingRepository,
-    upserts,
-    failed,
-    snapshots,
-    successful,
-  };
-}
+beforeEach(() => {
+  const built = sqliteD1(...APP_MIGRATIONS);
+  raw = built.raw;
+  repo = new SourcesRepository(databaseFrom(built.d1));
+});
 
 function release(id: string): ExtractedRelease {
   return {
@@ -70,7 +31,7 @@ function release(id: string): ExtractedRelease {
   };
 }
 
-/** A fully controllable fake Source. */
+/** A fully controllable source. */
 function fakeSource(opts: {
   slug: SourceSlug;
   fetch: (pageNumber: number) => Promise<FetchResult>;
@@ -86,134 +47,101 @@ function fakeSource(opts: {
   };
 }
 
-describe('ScrapeOrchestrator.run', () => {
-  it('persists extracted releases on a successful fetch', async () => {
-    const { repo, upserts, snapshots, successful } = fakeRepo();
-    const src = fakeSource({
-      slug: 'scnsrc',
-      fetch: async () => ({
-        ok: true,
-        httpStatus: 200,
-        html: '<html>page</html>',
-        byteSize: 17,
+const count = (table: string): unknown =>
+  raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()?.['n'];
+
+describe('SourcesService.scrapePage', () => {
+  it('stores the snapshot and hands back the releases of a successful page', async () => {
+    const service = new SourcesService(repo, {
+      scnsrc: fakeSource({
+        slug: 'scnsrc',
+        fetch: async () => ({
+          ok: true,
+          httpStatus: 200,
+          html: '<html>page</html>',
+          byteSize: 17,
+        }),
+        releases: [release('1'), release('2')],
       }),
-      releases: [release('1'), release('2')],
     });
 
-    const orchestrator = new ScrapeOrchestrator(repo, { scnsrc: src });
-    const results = await orchestrator.run({
-      sourceSlug: 'scnsrc',
-      pageNumbers: [1],
-    });
+    const page = await service.scrapePage('scnsrc', 1);
 
-    expect(results).toHaveLength(1);
-    expect(results[0]!.status).toBe('success');
-    expect(results[0]!.releasesUpserted).toBe(2);
-    expect(upserts.map((u) => u.release.externalId)).toEqual(['1', '2']);
-    expect(snapshots).toHaveLength(1);
-    expect(successful).toHaveLength(1);
+    expect(page.result.status).toBe('success');
+    expect(page.result.releasesUpserted).toBe(2);
+    expect(page.releases.map((found) => found.externalId)).toEqual(['1', '2']);
+    expect(count('page_snapshots')).toBe(1);
+    expect(count('fetch_attempts')).toBe(1);
   });
 
   it('records a failed attempt without throwing when a fetch fails', async () => {
-    const { repo, failed, upserts } = fakeRepo();
-    const src = fakeSource({
-      slug: 'scnsrc',
-      fetch: async () => ({
-        ok: false,
-        httpStatus: 403,
-        error: 'blocked',
-        byteSize: 0,
+    const service = new SourcesService(repo, {
+      scnsrc: fakeSource({
+        slug: 'scnsrc',
+        fetch: async () => ({
+          ok: false,
+          httpStatus: 403,
+          error: 'blocked',
+          byteSize: 0,
+        }),
       }),
     });
 
-    const orchestrator = new ScrapeOrchestrator(repo, { scnsrc: src });
-    const results = await orchestrator.run({
-      sourceSlug: 'scnsrc',
-      pageNumbers: [1],
-    });
+    const page = await service.scrapePage('scnsrc', 1);
 
-    expect(results[0]!.status).toBe('failed');
-    expect(results[0]!.httpStatus).toBe(403);
-    expect(results[0]!.error).toBe('blocked');
-    expect(failed).toHaveLength(1);
-    expect(upserts).toHaveLength(0);
+    expect(page.result).toMatchObject({
+      status: 'failed',
+      httpStatus: 403,
+      error: 'blocked',
+    });
+    expect(page.releases).toEqual([]);
+    expect(count('page_snapshots')).toBe(0);
+    expect(
+      raw.prepare(`SELECT status FROM fetch_attempts`).get()?.['status'],
+    ).toBe('failed');
   });
 
-  it('is fail-safe across pages: a failed page does not abort later pages', async () => {
-    const { repo, upserts, failed } = fakeRepo();
-    const src = fakeSource({
-      slug: 'scnsrc',
-      fetch: async (pageNumber) =>
-        pageNumber === 1
-          ? { ok: false, httpStatus: 500, error: 'boom', byteSize: 0 }
-          : {
-              ok: true,
-              httpStatus: 200,
-              html: '<html>page2</html>',
-              byteSize: 18,
-            },
-      releases: [release('9')],
+  it('counts the attempts of a page on from the last one', async () => {
+    const service = new SourcesService(repo, {
+      scnsrc: fakeSource({
+        slug: 'scnsrc',
+        fetch: async () => ({ ok: false, error: 'boom', byteSize: 0 }),
+      }),
     });
 
-    const orchestrator = new ScrapeOrchestrator(repo, { scnsrc: src });
-    const results = await orchestrator.run({
-      sourceSlug: 'scnsrc',
-      pageNumbers: [1, 2],
-    });
+    await service.scrapePage('scnsrc', 1);
+    const second = await service.scrapePage('scnsrc', 1);
 
-    expect(results).toHaveLength(2);
-    expect(results[0]!.status).toBe('failed');
-    expect(results[1]!.status).toBe('success');
-    expect(failed).toHaveLength(1);
-    expect(upserts.map((u) => u.release.externalId)).toEqual(['9']);
+    expect(second.result.attemptNumber).toBe(2);
   });
 
   it('throws when the requested source slug is not registered', async () => {
-    const { repo } = fakeRepo();
-    const orchestrator = new ScrapeOrchestrator(repo, {});
+    const service = new SourcesService(repo, {});
 
-    await expect(
-      orchestrator.run({ sourceSlug: 'missing', pageNumbers: [1] }),
-    ).rejects.toThrow('unknown source: missing');
+    await expect(service.scrapePage('missing', 1)).rejects.toThrow(
+      'unknown source: missing',
+    );
   });
 
   it('throws when the source is registered but not seeded in the db', async () => {
-    const { repo } = fakeRepo({
-      findSource: jest.fn(async () => null),
+    raw.exec(`DELETE FROM sources WHERE slug = 'scnsrc'`);
+    const service = new SourcesService(repo, {
+      scnsrc: fakeSource({
+        slug: 'scnsrc',
+        fetch: async () => ({ ok: true, html: '', byteSize: 0 }),
+      }),
     });
-    const src = fakeSource({
-      slug: 'scnsrc',
-      fetch: async () => ({ ok: true, html: '', byteSize: 0 }),
-    });
-    const orchestrator = new ScrapeOrchestrator(repo, { scnsrc: src });
 
-    await expect(
-      orchestrator.run({ sourceSlug: 'scnsrc', pageNumbers: [1] }),
-    ).rejects.toThrow('not in db');
+    await expect(service.scrapePage('scnsrc', 1)).rejects.toThrow('not in db');
   });
 
-  it('upserts nothing when a successful page yields no releases', async () => {
-    const { repo, upserts, snapshots } = fakeRepo();
-    const src = fakeSource({
-      slug: 'scnsrc',
-      fetch: async () => ({
-        ok: true,
-        httpStatus: 200,
-        html: '<html>empty</html>',
-        byteSize: 18,
-      }),
-      releases: [],
+  it('lists the slugs of the registered sources', () => {
+    const fetch = async (): Promise<FetchResult> => ({ ok: true, byteSize: 0 });
+    const service = new SourcesService(repo, {
+      scnsrc: fakeSource({ slug: 'scnsrc', fetch }),
+      ddlvalley: fakeSource({ slug: 'ddlvalley', fetch }),
     });
 
-    const orchestrator = new ScrapeOrchestrator(repo, { scnsrc: src });
-    const results = await orchestrator.run({
-      sourceSlug: 'scnsrc',
-      pageNumbers: [1],
-    });
-
-    expect(results[0]!.status).toBe('success');
-    expect(results[0]!.releasesUpserted).toBe(0);
-    expect(upserts).toHaveLength(0);
-    expect(snapshots).toHaveLength(1);
+    expect(service.slugs()).toEqual(['scnsrc', 'ddlvalley']);
   });
 });

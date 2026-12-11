@@ -1,11 +1,11 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { TorrentLookupManager } from '@/domain/torrents/lookup/manager';
+import { TorrentLookupManager } from '@/domain/modules/torrents/lookup/manager';
 import type {
   LookupResult,
   TorrentProvider,
   TorrentProviderName,
-} from '@/domain/torrents/lookup/types';
+} from '@/domain/modules/torrents';
 
 const AT_LEAST_ONE_ERROR = /at least one/u;
 

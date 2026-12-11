@@ -1,13 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { PushNotifier } from '@/domain/push/web';
+import { PushNotifier } from '@/domain/modules/push/web';
 import type {
   DeliveryResult,
   PushPayload,
   PushSubscriptionRecord,
   PushSubscriptionStore,
   WebPushSender,
-} from '@/domain/push/web';
+} from '@/domain/modules/push/web';
 
 const PAYLOAD: PushPayload = { title: 't', body: 'b' };
 

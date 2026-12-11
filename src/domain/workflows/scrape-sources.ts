@@ -27,8 +27,8 @@ export interface ScrapeRequest {
  * @throws When the requested source slug isn't registered or isn't seeded
  */
 export async function scrapeSources(
-  sources: SourcesService,
-  movies: MoviesService,
+  sources: Pick<SourcesService, 'scrapePage'>,
+  movies: Pick<MoviesService, 'recordRelease'>,
   request: ScrapeRequest,
 ): Promise<PageRunResult[]> {
   return request.pageNumbers.reduce<Promise<PageRunResult[]>>(

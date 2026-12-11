@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import {
   DdlvalleySource,
   findDownloadLink,
-} from '@/domain/scraping/sources/providers/ddlvalley';
+} from '@/domain/modules/sources/providers/ddlvalley';
 
 /**
  * Build a single well-formed ddlvalley post chunk. The extractor keys off

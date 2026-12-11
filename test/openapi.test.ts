@@ -238,7 +238,7 @@ const runOperation = jest.fn<
   (request: unknown) => Promise<Record<string, unknown>>
 >(async () => ({ done: true }));
 // eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/domain/operations/run', () => ({ runOperation }));
+jest.unstable_mockModule('@/domain/workflows/run-operation', () => ({ runOperation }));
 
 /** The mounted handlers, by `METHOD /path`. */
 /** A route handler: the request and its optional route context; some answer synchronously. */

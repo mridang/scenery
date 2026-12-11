@@ -35,16 +35,24 @@ export interface NotifyTrigger {
   start(): Promise<Record<string, unknown>>;
 }
 
-/** What an operation needs: the services it drives. */
+/** What an operation needs: the services it drives, as far as it drives them. */
 export interface OperationDeps {
   /** For the read models only. */
   readonly db: Database;
-  readonly operations: OperationsService;
-  readonly sources: SourcesService;
-  readonly movies: MoviesService;
-  readonly tmdb: TmdbService;
-  readonly omdb: OmdbService;
-  readonly torrents: TorrentsService;
+  readonly operations: Pick<OperationsService, 'start' | 'finish' | 'get'>;
+  readonly sources: Pick<SourcesService, 'slugs' | 'scrapePage'>;
+  readonly movies: Pick<MoviesService, 'recordRelease'>;
+  readonly tmdb: Pick<
+    TmdbService,
+    | 'ensureGenres'
+    | 'enrichMovie'
+    | 'backfillFromRawCredits'
+    | 'listPendingPeopleIds'
+    | 'enrichPerson'
+    | 'recomputeTalentScoresPublic'
+  >;
+  readonly omdb: Pick<OmdbService, 'sweepPending'>;
+  readonly torrents: Pick<TorrentsService, 'lookupMany'>;
   readonly torrentProviders: {
     forOperator(
       names: readonly TorrentProviderName[] | undefined,

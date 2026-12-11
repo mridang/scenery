@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import {
   ScnsrcSource,
   findTitleLink,
-} from '@/domain/scraping/sources/providers/scnsrc';
+} from '@/domain/modules/sources/providers/scnsrc';
 
 /**
  * Build a single well-formed scnsrc post chunk. The extractor keys off the

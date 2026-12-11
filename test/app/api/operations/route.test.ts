@@ -14,13 +14,13 @@ import {
 } from '../../../helpers/db/sqlite-d1';
 import type { DatabaseSync } from 'node:sqlite';
 
-import type { OperationRequest } from '@/domain/operations/types';
+import type { OperationRequest } from '@/domain/workflows';
 
 const runOperation = jest.fn<
   (request: OperationRequest) => Promise<Record<string, unknown>>
 >(async () => ({ done: true }));
 // eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/domain/operations/run', () => ({
+jest.unstable_mockModule('@/domain/workflows/run-operation', () => ({
   runOperation,
 }));
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { languageLabel } from '@/domain/workflows';
+import { languageLabel } from '@/domain/workflows/catalog-language';
 
 describe('languageLabel', () => {
   it('maps known ISO codes to names', () => {
