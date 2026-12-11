@@ -16,7 +16,13 @@ export default {
     // Bundled to standalone pages by build:views, never imported.
     ...(await whenPresent('src/views', 'src/views/*.tsx')),
   ],
-  ignore: ['public/**', ...(await whenPresent('skills', 'skills/**'))],
+  ignore: [
+    'public/**',
+    // Shared library code this app carries but does not import yet.
+    'src/lib/oauth/**',
+    'src/lib/webhooks/**',
+    ...(await whenPresent('skills', 'skills/**')),
+  ],
   // Knip reads the `cloudflare:workers` import of the Workflows as a package
   // called `cloudflare`. The @emnapi packages are listed only so the lockfile
   // carries the WebAssembly runtime that `npm ci` needs on Linux. The auth
