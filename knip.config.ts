@@ -19,7 +19,16 @@ export default {
   ignore: ['public/**', ...(await whenPresent('skills', 'skills/**'))],
   // Knip reads the `cloudflare:workers` import of the Workflows as a package
   // called `cloudflare`. The @emnapi packages are listed only so the lockfile
-  // carries the WebAssembly runtime that `npm ci` needs on Linux.
-  ignoreDependencies: ['cloudflare', /^@emnapi\//u],
+  // carries the WebAssembly runtime that `npm ci` needs on Linux. The auth
+  // packages and undici belong to the shared library code, parts of which this
+  // app does not import yet.
+  ignoreDependencies: [
+    'cloudflare',
+    /^@emnapi\//u,
+    /^@better-auth\//u,
+    'better-auth',
+    'better-call',
+    'undici',
+  ],
   tags: ['+public'],
 };
