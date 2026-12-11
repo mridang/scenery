@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { ModelError } from './error';
+import type { ModelOptions } from './types';
 
 /**
  * The declaration of a model: each field name with the Zod schema that checks it.
@@ -86,12 +87,17 @@ const PARSED: unique symbol = Symbol('parsed');
  * ```
  *
  * @param definition - each field name with the Zod schema that checks it
+ * @param options - how the data is checked (strict or not)
  * @returns a class to extend
  */
 const model = <const S extends ModelDefinition>(
   definition: S,
+  options: ModelOptions = {},
 ): ModelClass<S> => {
-  const schema = z.object(definition);
+  // A strict model refuses a field it does not declare, where the default drops it.
+  const schema = options.strict
+    ? z.strictObject(definition)
+    : z.object(definition);
   const checked = new WeakMap<object, ModelFields<S>>();
 
   /** The base every model extends: the wire schema and the parse contract. */

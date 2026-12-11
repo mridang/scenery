@@ -10,9 +10,12 @@
  * ```ts
  * import { z } from 'zod';
  * import { GitHubProvider, Webhook } from '@/lib/webhooks';
+ * import { Model } from '@/lib/core';
+ *
+ * class IssueEvent extends Model({ action: z.string() }) {}
  *
  * const hook = new Webhook({
- *   auth: new GitHubProvider(() => secret(), { issues: z.object({ action: z.string() }) }),
+ *   auth: new GitHubProvider(() => secret(), { issues: IssueEvent.schema }),
  * })
  *   .on('issues', { handle: ({ input, caller }) => follow(caller.deliveryId, input.action) })
  *   .otherwise(z.unknown(), { handle: ({ caller }) => other(caller.event) });
@@ -27,11 +30,7 @@
  */
 
 export { Webhook } from './webhook';
-export type {
-  Subscription,
-  WebhookCall,
-  WebhookCaller,
-  WebhookRoutes,
-} from './webhook';
-export { GitHubProvider } from './providers/github';
+export type { WebhookCall, WebhookCaller } from './call';
+export type { Subscription, WebhookRoutes } from './webhook';
+export { GitHubProvider } from './providers';
 export type { EventMap, Verified, WebhookProvider } from './provider';

@@ -4,7 +4,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { McpEndpoint } from '@/lib/mcp/http/endpoint';
 import { OriginPolicy } from '@/lib/mcp/http/origins';
 import { recorder } from '../../../helpers/recorder';
-import type { McpHttpOptions } from '@/lib/mcp/http/endpoint';
+import type { McpHttpOptions } from '@/lib/mcp/http/options';
 import type { Token } from '@/lib/mcp/http/token';
 
 const SELF = 'https://app.example';
@@ -119,11 +119,14 @@ describe('McpEndpoint.respond', () => {
     expect(res.headers.get('cache-control')).toBe('no-store');
   });
 
-  it('answers 401 when the token belongs to nobody', async () => {
+  it('answers 401 with an invalid_token challenge when the token belongs to nobody', async () => {
     const res = await new McpEndpoint(options({ caller: NONE })).respond(
       call('POST', { body: LIST }),
     );
     expect(res.status).toBe(401);
+    expect(res.headers.get('www-authenticate')).toContain(
+      'error="invalid_token"',
+    );
   });
 
   it('answers 413 for a body over the cap, and never runs the limit', async () => {

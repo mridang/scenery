@@ -6,44 +6,15 @@
  * (local development, tests) or one that throws lets the request through.
  */
 
-import { errorMessage, logError } from '@/utils/log';
-import { ClientAddress } from '../address/client';
+import { ClientAddress } from '../address';
 import { BindingLimiter } from '../../limiter/limiter';
+import { isBinding, logCounterFailure } from './binding';
 import { CounterKeys } from './keys';
 import { RefusalResponses } from './refusal';
-import { GENERIC_CLASSES } from './classes';
 import { GenericRequestClasses } from './generic';
-import type { LimitBinding } from '../../limiter/limiter';
+import type { EdgeLimitEnv, EdgeLimiterOptions } from './options';
+import type { AddressResolver } from '../address';
 import type { EdgeLimits } from './classes';
-import type { AddressResolver } from '../address/resolver';
-
-/**
- * The bindings the Worker may have; absent ones are skipped.
- *
- * @public
- */
-export type EdgeLimitEnv = Readonly<Record<string, unknown>>;
-
-/**
- * The overall per-address bucket every request outside the static files also counts against.
- *
- * @public
- */
-export const OVERALL_BINDING = 'RL_ADDRESS';
-
-/**
- * What an {@link EdgeLimiter} is built from.
- *
- * @public
- */
-export interface EdgeLimiterOptions {
-  /** The classes, the rule that sorts requests into them, and the session cookie. */
-  readonly limits: EdgeLimits;
-  /** How a caller's network is worked out; {@link ClientAddress} by default. */
-  readonly addresses?: AddressResolver;
-  /** Told when a counter could not be reached; logs the failure by default. */
-  readonly onCounterFailure?: (binding: string, error: unknown) => void;
-}
 
 /**
  * Refuses the requests that are over their limit.
@@ -69,14 +40,14 @@ export class EdgeLimiter {
   public constructor(private readonly options: EdgeLimiterOptions) {
     this.addresses = options.addresses ?? new ClientAddress();
     this.keys = new CounterKeys(this.addresses);
-    const { generic, classes, classify, sessionCookie } = options.limits;
+    const { generic, classes, classify } = options.limits;
     const sorter = generic ? new GenericRequestClasses(generic) : undefined;
     this.resolved = sorter
       ? {
-          classes: { ...GENERIC_CLASSES, ...classes },
+          ...options.limits,
+          classes: { ...generic?.classes, ...classes },
           classify: (request) =>
             classify(request) ?? sorter.kindOf(new URL(request.url).pathname),
-          sessionCookie,
         }
       : options.limits;
   }
@@ -126,9 +97,10 @@ export class EdgeLimiter {
     ) {
       return this.refusals.tooManyRequests(spec.style, spec.periodSeconds);
     }
-    if (spec.counted !== 'address') {
+    const { overallBinding } = limits;
+    if (overallBinding !== undefined && spec.counted !== 'address') {
       const overall = `a:${this.addresses.callerSubject(request.headers)}`;
-      if (!(await this.allowed(env, OVERALL_BINDING, overall))) {
+      if (!(await this.allowed(env, overallBinding, overall))) {
         return this.refusals.tooManyRequests(spec.style, spec.periodSeconds);
       }
     }
@@ -143,44 +115,20 @@ export class EdgeLimiter {
    * @param key - what is counted
    * @returns `true` when the key may go ahead
    */
-  private async allowed(
+  async allowed(
     env: EdgeLimitEnv,
     binding: string,
     key: string,
   ): Promise<boolean> {
     const candidate = env[binding];
-    if (!this.isBinding(candidate)) {
+    if (!isBinding(candidate)) {
       return true;
     }
     try {
       return await new BindingLimiter(candidate).limit(key);
     } catch (error) {
-      (this.options.onCounterFailure ?? this.logFailure)(binding, error);
+      (this.options.onCounterFailure ?? logCounterFailure)(binding, error);
       return true;
     }
-  }
-
-  /** Log that a counter could not be reached. */
-  private readonly logFailure = (binding: string, error: unknown): void => {
-    logError({
-      event: 'edge-limit.counter-failed',
-      binding,
-      error: errorMessage(error),
-    });
-  };
-
-  /**
-   * Whether `value` is a usable binding.
-   *
-   * @param value - what the environment holds under the name
-   * @returns `true` when the value is a usable binding
-   */
-  private isBinding(value: unknown): value is LimitBinding {
-    return (
-      typeof value === 'object' &&
-      value !== null &&
-      'limit' in value &&
-      typeof value.limit === 'function'
-    );
   }
 }

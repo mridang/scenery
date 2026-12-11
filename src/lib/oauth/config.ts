@@ -35,6 +35,8 @@ export interface OAuthProvider {
   readonly clientId: string;
   /** The provider's client secret. */
   readonly clientSecret: string;
+  /** The callback URL sent to the provider, when it is not the library's own path. */
+  readonly redirectURI?: string;
 }
 
 /** The pages Better Auth sends people to, by their path. */
@@ -91,6 +93,19 @@ export interface OAuthConfig<Fields extends OAuthUserFields = OAuthUserFields> {
   readonly providers: Readonly<Record<string, OAuthProvider>>;
   /** The providers whose accounts may be linked to a person's existing account by email. */
   readonly trustedProviders: readonly string[];
+  /**
+   * The path Better Auth serves its endpoints under, such as `/api/auth`. Left
+   * out, Better Auth's own default applies.
+   */
+  readonly basePath?: string;
+  /**
+   * Whether an assistant may register its own client at `/oauth2/register`
+   * (RFC 7591). Off unless an app turns it on; clients that publish a metadata
+   * document need no registration.
+   *
+   * @default false
+   */
+  readonly dynamicClientRegistration?: boolean;
   /** The scopes the OAuth server offers, besides what the library adds itself. */
   readonly scopes: readonly string[];
   /** The protected resource an access token is issued for. */

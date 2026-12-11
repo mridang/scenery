@@ -19,14 +19,14 @@
  * - `transport/` is the JSON request layer both clients use, {@link JsonClient},
  *   and the {@link Result} it returns, which never throws for a failed call.
  *
- * Signing people in with GitHub is Better Auth's job, and the app's own
- * GitHub account linking lives in `@/domain/github`.
+ * Signing people in with GitHub is Better Auth's job. The app's own linking of
+ * accounts is its own code, outside this library.
  *
  * ```ts
  * import { GitHubAppClient, GitHubClient } from '@/lib/github';
  *
  * const app = new GitHubAppClient({ appId, slug, privateKey });
- * const token = await app.installationToken(installationId, fetch);
+ * const token = await app.installationToken(installationId);
  * if (token.ok) {
  *   const api = new GitHubClient(token.value.token, fetch);
  *   const repos = await api.repositories();
@@ -35,10 +35,10 @@
  */
 
 export {
-  AccessiblePageSchema,
+  AccessiblePage,
   GitHubClient,
   GitHubError,
-  InstallationsPageSchema,
+  InstallationsPage,
   TooLargeError,
 } from './api';
 export type {
@@ -49,8 +49,8 @@ export type {
   PullRef,
   Repo,
 } from './api';
-export { GitHubAppClient } from './auth/app';
-export type { GitHubAppCredentials } from './auth/app';
-export { JsonClient } from './transport/json';
-export type { JsonRequest } from './transport/json';
-export type { Failed, Result, Succeeded } from './transport/result';
+export { GitHubAppClient } from './auth';
+export type { GitHubAppCredentials } from './auth';
+export { JsonClient } from './transport';
+export type { JsonRequest } from './transport';
+export type { Failed, Result, Succeeded } from './transport';
