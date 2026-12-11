@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import TermsPage, { metadata } from '@/app/(site)/terms/page';
-import { html } from '../../../components/render';
+import { html } from '../../../helpers/render';
 
 const TERMS_OF_SERVICE_HEADING = /<h1[^>]*>Terms of Service<\/h1>/u;
 const GITHUB_LINK =
