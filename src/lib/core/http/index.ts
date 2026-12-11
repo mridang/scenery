@@ -8,7 +8,7 @@
  */
 export type { ServeContext, ServeEnv, ServeApp, ServeDeps } from './serve';
 export { serverTiming, serve } from './serve';
-export { EDGE_LIMITS } from './extras';
+export { EDGE_LIMITS } from '@/domain/http/extras';
 export {
   isEdgeCacheable,
   edgeCacheKey,
@@ -57,7 +57,7 @@ export {
   openerPolicyFor,
   replacingHeaders,
   applyResponseHeaders,
-} from './headers';
+} from '@/domain/http/headers';
 export {
   UNKNOWN_ADDRESS,
   addressSubject,
@@ -75,4 +75,4 @@ export {
   STATIC_PREFIXES,
   DISCOVERY_PATHS,
   PAGE_CACHE_RULES,
-} from './site';
+} from '@/domain/http/site';

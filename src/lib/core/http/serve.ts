@@ -34,9 +34,9 @@ import {
   withFreshNonce,
 } from './edge-cache';
 import { edgeLimitRefusal } from './edge-limits';
-import { EDGE_LIMITS } from './extras';
-import { applyResponseHeaders, replacingHeaders } from './headers';
-import { CACHED_QUERY_PARAMS, EDGE_CACHED_PAGES } from './site';
+import { EDGE_LIMITS } from '@/domain/http/extras';
+import { applyResponseHeaders, replacingHeaders } from '@/domain/http/headers';
+import { CACHED_QUERY_PARAMS, EDGE_CACHED_PAGES } from '@/domain/http/site';
 import type { EdgeLimitEnv, EdgeLimits } from './edge-limits';
 
 /** What the Worker is given besides the request. */

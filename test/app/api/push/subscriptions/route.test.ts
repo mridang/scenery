@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
-import { subscriptionId } from '@/lib/push/subscription-id';
+import { subscriptionId } from '@/domain/push/web/subscription-id';
 import insecure from '../../../../fixtures/insecure-urls.json';
 
 const store = new Map<string, { p256dh: string; auth: string }>();

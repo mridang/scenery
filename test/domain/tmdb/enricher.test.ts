@@ -1,14 +1,14 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { TmdbEnricher } from '@/domain/tmdb/enricher';
-import type { Result } from '@/lib/http';
-import type { TmdbClient } from '@/lib/tmdb/client';
+import type { Result } from '@/domain/http/client';
+import type { TmdbClient } from '@/domain/tmdb/client/client';
 import type { TmdbRepository } from '@/domain/tmdb/repository';
 import type {
   TmdbFindResponse,
   TmdbMovieResponse,
   TmdbPersonResponse,
-} from '@/lib/tmdb';
+} from '@/domain/tmdb/client';
 
 const TMDB_GENRES_ERROR = /tmdb genres/u;
 

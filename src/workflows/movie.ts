@@ -6,8 +6,8 @@ import { setErrorContext } from '@/lib/core/observability/context';
 import { OmdbEnricher } from '@/domain/omdb';
 import { lookupOneTorrent } from '@/domain/torrents';
 import { buildEnricher } from '@/domain/tmdb';
-import { defaultProviders } from '@/lib/torrents';
-import { genericTransport, proxyTransport, withRetry } from '@/lib/transport';
+import { defaultProviders } from '@/domain/torrents/lookup';
+import { genericTransport, proxyTransport, withRetry } from '@/domain/transport';
 import type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
 
 /**

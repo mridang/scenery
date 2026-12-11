@@ -5,9 +5,9 @@
  * human-readable `<description>` body.
  */
 import { Feed } from 'feed';
-import { countOf, formatRating, formatSize } from '@/lib/intl';
+import { countOf, formatRating, formatSize } from '@/domain/format';
 
-import { buildMagnet } from '@/lib/magnet';
+import { buildMagnet } from '@/domain/magnet';
 import type { ScoredMovie } from '@/domain/catalog';
 
 function fmtSize(bytes: number | null): string {

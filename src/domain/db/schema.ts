@@ -21,12 +21,12 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 
-import { SOURCE_SLUGS } from '@/lib/sources/types';
+import { SOURCE_SLUGS } from '@/domain/scraping/sources/types';
 import {
   LOOKUP_STATUSES,
   QUALITIES,
   TORRENT_PROVIDERS,
-} from '@/lib/torrents/types';
+} from '@/domain/torrents/lookup/types';
 import {
   FETCH_STATUSES,
   OPERATION_STATUSES,

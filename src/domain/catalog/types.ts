@@ -1,5 +1,5 @@
 import type { TmdbStatus } from '@/domain/db/enums';
-import type { LookupStatus, Quality } from '@/lib/torrents/types';
+import type { LookupStatus, Quality } from '@/domain/torrents/lookup/types';
 
 /**
  * Storage budget for {@link CatalogService} plan view, in bytes (1 TB).

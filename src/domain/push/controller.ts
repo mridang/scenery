@@ -15,7 +15,7 @@ import {
   problems,
   readJsonObject,
 } from '@/lib/core/api';
-import { isSubscriptionId, subscriptionId } from '@/lib/push/subscription-id';
+import { isSubscriptionId, subscriptionId } from '@/domain/push/web/subscription-id';
 import { PushSubscriptionRepository } from './repository';
 import type { RouteContext } from '@/lib/core/api';
 import type { Database } from '@/domain/db/client';

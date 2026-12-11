@@ -6,7 +6,7 @@
  * body and any error.
  */
 
-import type { OmdbRatings } from '@/lib/omdb';
+import type { OmdbRatings } from '@/domain/omdb/client';
 
 /** One enrichment outcome — `found`, `not_found`, or `error`. @public */
 export interface OmdbEnrichResult {

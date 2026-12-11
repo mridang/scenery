@@ -6,8 +6,8 @@
  * has to re-check what it was given.
  */
 
-import type { SourceSlug } from '@/lib/sources/types';
-import type { TorrentProviderName } from '@/lib/torrents/types';
+import type { SourceSlug } from '@/domain/scraping/sources/types';
+import type { TorrentProviderName } from '@/domain/torrents/lookup/types';
 
 /** The steps of a pipeline run, in the order they happen. */
 export const PIPELINE_STEPS = ['scrape', 'enrich', 'torrents'] as const;

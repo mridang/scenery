@@ -9,7 +9,7 @@ import {
   sqliteD1,
 } from '../../lib/core/db/sqlite-d1';
 import type { Database } from '@/domain/db/client';
-import type { ExtractedRelease } from '@/lib/sources/types';
+import type { ExtractedRelease } from '@/domain/scraping/sources/types';
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 
 /**

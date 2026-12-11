@@ -1,7 +1,7 @@
 import { database } from '@/domain/db/client';
 import { CatalogService, parseViewOptions } from '@/domain/catalog';
-import { bestTrackers } from '@/lib/magnet';
-import { genericTransport, withRetry } from '@/lib/transport';
+import { bestTrackers } from '@/domain/magnet';
+import { genericTransport, withRetry } from '@/domain/transport';
 
 import { buildFeed } from './_lib/rss';
 import type { ScoredMovie } from '@/domain/catalog';

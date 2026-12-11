@@ -3,17 +3,17 @@
  *
  * Torrent lookup domain: the repository over the app's tables and the
  * run-level helpers that walk candidates through the lookup manager
- * (`@/lib/torrents`) and persist the results.
+ * (`@/domain/torrents/lookup`) and persist the results.
  */
 
-import { TorrentLookupManager } from '@/lib/torrents';
+import { TorrentLookupManager } from '@/domain/torrents/lookup';
 import { TorrentRepository } from './repository';
 import type { Database } from '@/domain/db/client';
 import type {
   LookupStatus,
   ResolvedLookup,
   TorrentProvider,
-} from '@/lib/torrents';
+} from '@/domain/torrents/lookup';
 import type { TorrentRunSummary } from './repository';
 
 export { TorrentRepository } from './repository';

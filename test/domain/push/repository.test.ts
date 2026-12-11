@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from '@jest/globals';
 import { databaseFrom } from '@/domain/db/client';
 
 import { PushSubscriptionRepository } from '@/domain/push/repository';
-import { subscriptionId } from '@/lib/push/subscription-id';
+import { subscriptionId } from '@/domain/push/web/subscription-id';
 import { APP_MIGRATIONS } from '../../lib/core/db/migrations';
 import {
   queryPlan,

@@ -25,7 +25,7 @@ afterAll(() => {
 
 // Keep the feed hermetic: bestTrackers is handed a stub transport that never touches the network, so it falls back to the static tracker list.
 // eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/lib/transport', () => {
+jest.unstable_mockModule('@/domain/transport', () => {
   const stubFetch: typeof fetch = async () => new Response('', { status: 500 });
   return {
     genericTransport: () => stubFetch,

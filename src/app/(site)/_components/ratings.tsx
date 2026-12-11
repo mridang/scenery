@@ -11,7 +11,7 @@
  * size.
  */
 
-import { formatRating } from '@/lib/intl';
+import { formatRating } from '@/domain/format';
 
 export interface RatingsInput {
   /** Scenery's composite score (0-100ish, may exceed). Null hides the chip. */

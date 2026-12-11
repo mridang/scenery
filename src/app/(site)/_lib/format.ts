@@ -3,7 +3,7 @@
  * string/number helpers, colocated with the page that uses them.
  */
 
-import { formatDuration, relativeTime } from '@/lib/intl';
+import { formatDuration, relativeTime } from '@/domain/format';
 
 /** Minutes → `1h 30m` / `45m`. Null for missing/zero runtimes. */
 export function formatRuntime(min: number | null): string | null {

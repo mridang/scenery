@@ -36,7 +36,7 @@ jest.unstable_mockModule('@/domain/scraping', () => ({
   ScrapingRepository: class {},
 }));
 // eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/lib/sources', () => ({
+jest.unstable_mockModule('@/domain/scraping/sources', () => ({
   buildSources: () => ({ scnsrc: {}, ddlvalley: {} }),
 }));
 // eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
@@ -58,7 +58,7 @@ const lookups = jest.fn(
   },
 );
 // eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/lib/torrents', () => ({
+jest.unstable_mockModule('@/domain/torrents/lookup', () => ({
   ApibayProvider: class {},
   TorrentioProvider: class {},
   defaultProviders: () => [{}, {}, {}],
@@ -68,7 +68,7 @@ jest.unstable_mockModule('@/domain/torrents', () => ({
   runTorrentLookups: lookups,
 }));
 // eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/lib/transport', () => ({
+jest.unstable_mockModule('@/domain/transport', () => ({
   browserTransport: () => fetch,
   genericTransport: () => fetch,
   proxyTransport: () => fetch,

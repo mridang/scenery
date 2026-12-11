@@ -9,7 +9,7 @@
  *
  * Value-sets that belong to a library's own surface (a torrent's detected
  * quality, lookup status and provider name; a source's slug) are NOT here —
- * they live with that library (`@/lib/torrents/types`, `@/lib/sources/types`)
+ * they live with that library (`@/domain/torrents/lookup/types`, `@/domain/scraping/sources/types`)
  * and the schema imports them from there.
  */
 

@@ -1,4 +1,4 @@
-import type { Source } from '@/lib/sources/types';
+import type { Source } from '@/domain/scraping/sources/types';
 import type { ScrapingRepository } from './repository';
 import type { PageRunResult } from './types';
 

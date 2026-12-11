@@ -17,7 +17,7 @@ import {
   sqliteD1,
 } from '../../lib/core/db/sqlite-d1';
 import type { Database } from '@/domain/db/client';
-import type { ResolvedLookup } from '@/lib/torrents/types';
+import type { ResolvedLookup } from '@/domain/torrents/lookup/types';
 import type { DatabaseSync } from 'node:sqlite';
 
 /**

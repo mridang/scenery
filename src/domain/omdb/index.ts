@@ -1,7 +1,7 @@
 /**
  * @packageDocumentation
  *
- * OMDB enrichment domain: fetch ratings via `@/lib/omdb` and persist them.
+ * OMDB enrichment domain: fetch ratings via `@/domain/omdb/client` and persist them.
  */
 
 export { OmdbRepository } from './repository';

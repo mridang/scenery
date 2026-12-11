@@ -33,7 +33,7 @@
 import { errorMessage, logError } from '@/utils/logging';
 import { clientSubject } from './client-address';
 import { CSP_REPORT_PATH } from './reporting';
-import { DISCOVERY_PATHS, STATIC_PREFIXES } from './site';
+import { DISCOVERY_PATHS, STATIC_PREFIXES } from '@/domain/http/site';
 
 /** An `Authorization: Bearer <token>` header, capturing the token. */
 const BEARER_HEADER = /^Bearer\s+(\S+)$/iu;

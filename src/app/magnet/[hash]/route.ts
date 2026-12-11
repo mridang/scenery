@@ -1,6 +1,6 @@
-import { bestTrackers, buildMagnet, isValidInfoHash } from '@/lib/magnet';
+import { bestTrackers, buildMagnet, isValidInfoHash } from '@/domain/magnet';
 import { problems } from '@/lib/core/api';
-import { genericTransport, withRetry } from '@/lib/transport';
+import { genericTransport, withRetry } from '@/domain/transport';
 import type { NextRequest } from 'next/server';
 
 export const dynamic = 'force-dynamic';

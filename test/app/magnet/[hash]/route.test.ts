@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import { NextRequest } from 'next/server';
-import { resetTrackerCache } from '@/lib/magnet/magnet';
+import { resetTrackerCache } from '@/domain/magnet/magnet';
 
 // The endpoint reaches the network via the transport layer; stub the
 // whole transport module so bestTrackers() reads a controlled body
@@ -10,7 +10,7 @@ const fakeFetch: typeof fetch = async () =>
   new Response('udp://test-tracker:1337/announce\n');
 
 // eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/lib/transport', () => ({
+jest.unstable_mockModule('@/domain/transport', () => ({
   genericTransport: () => fakeFetch,
   scrapingAntTransport: () => fakeFetch,
   browserTransport: () => fakeFetch,

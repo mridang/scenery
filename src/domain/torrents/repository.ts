@@ -6,7 +6,7 @@ import type {
   LookupResult,
   ResolvedLookup,
   TorrentProviderName,
-} from '@/lib/torrents/types';
+} from '@/domain/torrents/lookup/types';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
