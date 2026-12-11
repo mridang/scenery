@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from '@jest/globals';
 
 import { databaseFrom } from '@/domain/db/client';
 import { compareText } from '@/domain/format';
-import { readPendingMovies } from '@/domain/workflows';
+import { ReadPendingMovies } from '@/domain/workflows';
 import { APP_MIGRATIONS } from '../../helpers/db/migrations';
 import { sqliteD1 } from '../../helpers/db/sqlite-d1';
 import type { Database } from '@/domain/db/client';
@@ -31,12 +31,12 @@ beforeEach(() => {
 
 describe('readPendingMovies', () => {
   it('lists the films with no TMDB row or a failed one, and leaves settled verdicts', async () => {
-    const pending = await readPendingMovies(db, 10);
+    const pending = await new ReadPendingMovies(db).read(10);
 
     expect(pending.toSorted(compareText)).toEqual(['tt1', 'tt3']);
   });
 
   it('stops at the limit', async () => {
-    expect(await readPendingMovies(db, 1)).toHaveLength(1);
+    expect(await new ReadPendingMovies(db).read(1)).toHaveLength(1);
   });
 });

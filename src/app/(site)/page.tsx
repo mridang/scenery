@@ -1,7 +1,7 @@
 import {
   BUDGET_BYTES,
   ReadCatalog,
-  parsePageViewOptions,
+  ViewOptionsParser,
 } from '@/domain/workflows';
 import { services } from '@/domain/services';
 
@@ -36,7 +36,7 @@ export default async function Home({
     page?: string;
   }>;
 }>) {
-  const opts = parsePageViewOptions(await searchParams);
+  const opts = new ViewOptionsParser().parsePageViewOptions(await searchParams);
 
   const catalog = ReadCatalog.fromDatabase(services().db);
   const [viewResult, langs, lastUpdate] = await Promise.all([
@@ -177,7 +177,7 @@ export default async function Home({
 /** Page-level status / search / 'rating' sort applied after the SQL fetch. */
 function applyPageFilters(
   movies: readonly ScoredMovie[],
-  opts: ReturnType<typeof parsePageViewOptions>,
+  opts: ReturnType<ViewOptionsParser['parsePageViewOptions']>,
 ): readonly ScoredMovie[] {
   const q = opts.q.toLowerCase();
   const filtered = movies.filter((movie) => {

@@ -22,53 +22,55 @@ export interface RawViewParams {
   readonly page?: string | null;
 }
 
-/**
- * Normalise and validate the SQL-relevant catalog query parameters shared
- * by the home page and the RSS feed. Unknown `sort` / `view` values are
- * rejected to their defaults so a typo or a hostile query can never reach
- * the SQL path; `lang` is lower-cased (`'en'` default, `'all'` skips the
- * filter).
- *
- * Centralising this is what keeps the two entry points honest — they
- * can't drift to different defaults or skip the validation.
- * @public
- */
-export function parseViewOptions(raw: RawViewParams): ViewOptions {
-  const lang = (raw.lang ?? 'en').toLowerCase();
-  const sort = (raw.sort ?? 'date').toLowerCase();
-  const view = (raw.view ?? 'catalog').toLowerCase();
-  return {
-    lang,
-    sort: KNOWN_SQL_SORTS.has(sort) ? sort : 'date',
-    view: KNOWN_VIEWS.has(view) ? view : 'catalog',
-  };
-}
+export class ViewOptionsParser {
+  /**
+   * Normalise and validate the SQL-relevant catalog query parameters shared
+   * by the home page and the RSS feed. Unknown `sort` / `view` values are
+   * rejected to their defaults so a typo or a hostile query can never reach
+   * the SQL path; `lang` is lower-cased (`'en'` default, `'all'` skips the
+   * filter).
+   *
+   * Centralising this is what keeps the two entry points honest — they
+   * can't drift to different defaults or skip the validation.
+   * @public
+   */
+  parseViewOptions(raw: RawViewParams): ViewOptions {
+    const lang = (raw.lang ?? 'en').toLowerCase();
+    const sort = (raw.sort ?? 'date').toLowerCase();
+    const view = (raw.view ?? 'catalog').toLowerCase();
+    return {
+      lang,
+      sort: KNOWN_SQL_SORTS.has(sort) ? sort : 'date',
+      view: KNOWN_VIEWS.has(view) ? view : 'catalog',
+    };
+  }
 
-/**
- * Like {@link parseViewOptions}, but also normalises the page-only
- * filters (status / layout / search / 'rating' sort) that the catalog
- * page applies after the SQL has returned its rows. `pageSort` keeps the
- * full user choice, while {@link ViewOptions#sort} downgrades 'rating' to
- * the SQL default so the SQL path stays small.
- * @public
- */
-export function parsePageViewOptions(raw: RawViewParams): PageViewOptions {
-  const base = parseViewOptions(raw);
-  const rawSort = (raw.sort ?? 'date').toLowerCase();
-  const pageSort = KNOWN_PAGE_SORTS.has(rawSort) ? rawSort : 'date';
-  const status = (raw.status ?? 'all').toLowerCase();
-  const layout = (raw.layout ?? 'mosaic').toLowerCase();
-  const q = (raw.q ?? '').trim();
-  const page = Math.min(
-    Math.max(Number.parseInt(raw.page ?? '', 10) || 1, 1),
-    50,
-  );
-  return {
-    ...base,
-    pageSort,
-    status: KNOWN_STATUSES.has(status) ? status : 'all',
-    layout: KNOWN_LAYOUTS.has(layout) ? layout : 'mosaic',
-    q,
-    page,
-  };
+  /**
+   * Like {@link parseViewOptions}, but also normalises the page-only
+   * filters (status / layout / search / 'rating' sort) that the catalog
+   * page applies after the SQL has returned its rows. `pageSort` keeps the
+   * full user choice, while {@link ViewOptions#sort} downgrades 'rating' to
+   * the SQL default so the SQL path stays small.
+   * @public
+   */
+  parsePageViewOptions(raw: RawViewParams): PageViewOptions {
+    const base = this.parseViewOptions(raw);
+    const rawSort = (raw.sort ?? 'date').toLowerCase();
+    const pageSort = KNOWN_PAGE_SORTS.has(rawSort) ? rawSort : 'date';
+    const status = (raw.status ?? 'all').toLowerCase();
+    const layout = (raw.layout ?? 'mosaic').toLowerCase();
+    const q = (raw.q ?? '').trim();
+    const page = Math.min(
+      Math.max(Number.parseInt(raw.page ?? '', 10) || 1, 1),
+      50,
+    );
+    return {
+      ...base,
+      pageSort,
+      status: KNOWN_STATUSES.has(status) ? status : 'all',
+      layout: KNOWN_LAYOUTS.has(layout) ? layout : 'mosaic',
+      q,
+      page,
+    };
+  }
 }

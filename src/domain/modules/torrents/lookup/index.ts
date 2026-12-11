@@ -9,7 +9,7 @@
 export {
   ApibayProvider,
   TorrentioProvider,
-  defaultProviders,
+  DefaultProviders,
 } from './providers';
 export type { ApibayOptions, ProviderOptions } from './providers';
 export { TorrentLookupManager } from './manager';

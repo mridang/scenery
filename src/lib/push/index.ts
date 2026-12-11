@@ -98,16 +98,7 @@
  * ## Example
  *
  * ```ts
- * import {
- *   Aes128GcmEncryptor,
- *   Es256VapidSigner,
- *   FetchPushTransport,
- *   Hkdf,
- *   WebCryptoKeyPairSource,
- *   WebCryptoRandomSource,
- *   WebPush,
- *   WebPushSender,
- * } from '@/lib/push';
+ * import { *   Aes128GcmEncryptor, *   Es256VapidSigner, *   FetchPushTransport, *   Hkdf, *   WebCryptoKeyPairSource, *   WebCryptoRandomSource, *   WebPush, *   WebPushSender, * } from '@/lib/push';
  * import type {
  *   PushSubscriptionRecord,
  *   PushSubscriptionStore,

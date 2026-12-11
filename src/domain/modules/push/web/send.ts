@@ -8,9 +8,9 @@
  * list/prune/mark orchestration is {@link PushNotifier}'s job.
  */
 
-import { bs } from './encode';
-import { encryptPayload } from './encrypt';
-import { signVapidAuthHeader } from './vapid';
+import { Base64Url } from './encode';
+import { PayloadEncryptor } from './encrypt';
+import { VapidSigner } from './vapid';
 import type {
   DeliveryResult,
   PushPayload,
@@ -63,13 +63,13 @@ export class WebPushSender {
     const fetcher = this.options.fetcher ?? globalThis.fetch;
 
     const plaintext = new TextEncoder().encode(JSON.stringify(payload));
-    const encrypted = await encryptPayload({
+    const encrypted = await new PayloadEncryptor().encryptPayload({
       plaintext,
       subscriberPublicKeyB64u: subscription.p256dh,
       subscriberAuthB64u: subscription.auth,
     });
 
-    const authorization = await signVapidAuthHeader({
+    const authorization = await new VapidSigner().signVapidAuthHeader({
       audience,
       subject: this.vapid.subject,
       publicKeyB64u: this.vapid.publicKey,
@@ -86,7 +86,7 @@ export class WebPushSender {
         TTL: String(this.options.ttlSeconds ?? 3600),
         Urgency: 'normal',
       },
-      body: bs(encrypted.body),
+      body: new Base64Url().bs(encrypted.body),
     });
 
     return {

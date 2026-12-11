@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { requestPage } from '@/domain/modules/sources/request-page';
+import { PageRequester } from '@/domain/modules/sources/request-page';
 
 describe('requestPage', () => {
   it('returns ok with the body and headers on a 200', async () => {
@@ -10,7 +10,10 @@ describe('requestPage', () => {
         headers: { 'content-type': 'text/html' },
       });
 
-    const result = await requestPage(transport, 'https://example.test/');
+    const result = await new PageRequester().requestPage(
+      transport,
+      'https://example.test/',
+    );
 
     expect(result.ok).toBe(true);
     expect(result.httpStatus).toBe(200);
@@ -24,7 +27,10 @@ describe('requestPage', () => {
     const transport: typeof fetch = async () =>
       new Response('blocked', { status: 403 });
 
-    const result = await requestPage(transport, 'https://example.test/');
+    const result = await new PageRequester().requestPage(
+      transport,
+      'https://example.test/',
+    );
 
     expect(result.ok).toBe(false);
     expect(result.httpStatus).toBe(403);
@@ -38,7 +44,10 @@ describe('requestPage', () => {
       throw new Error('network down');
     };
 
-    const result = await requestPage(transport, 'https://example.test/');
+    const result = await new PageRequester().requestPage(
+      transport,
+      'https://example.test/',
+    );
 
     expect(result.ok).toBe(false);
     expect(result.error).toBe('network down');
@@ -52,7 +61,10 @@ describe('requestPage', () => {
       throw 'boom';
     };
 
-    const result = await requestPage(transport, 'https://example.test/');
+    const result = await new PageRequester().requestPage(
+      transport,
+      'https://example.test/',
+    );
 
     expect(result.ok).toBe(false);
     expect(result.error).toBe('boom');

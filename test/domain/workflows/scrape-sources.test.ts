@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from '@jest/globals';
 import { databaseFrom } from '@/domain/db/client';
 import { MovieRepository, MoviesService } from '@/domain/modules/movies';
 import { SourcesRepository, SourcesService } from '@/domain/modules/sources';
-import { scrapeSources } from '@/domain/workflows';
+import { ScrapeSources } from '@/domain/workflows';
 import { APP_MIGRATIONS } from '../../helpers/db/migrations';
 import { sqliteD1 } from '../../helpers/db/sqlite-d1';
 import type { Source } from '@/domain/modules/sources';
@@ -44,7 +44,7 @@ beforeEach(() => {
 
 describe('scrapeSources', () => {
   it('records the releases of every page that was fetched, in order', async () => {
-    const results = await scrapeSources(sources, movies, {
+    const results = await new ScrapeSources(sources, movies).run({
       sourceSlug: 'scnsrc',
       pageNumbers: [1, 2, 3],
     });
@@ -64,7 +64,7 @@ describe('scrapeSources', () => {
 
   it('throws when the source is not registered', async () => {
     await expect(
-      scrapeSources(sources, movies, {
+      new ScrapeSources(sources, movies).run({
         sourceSlug: 'missing',
         pageNumbers: [1],
       }),

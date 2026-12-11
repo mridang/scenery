@@ -6,9 +6,9 @@
  * is pure Web Crypto so it runs unchanged in a Cloudflare Worker.
  */
 
-export { encryptPayload } from './encrypt';
+export { PayloadEncryptor } from './encrypt';
 export type { EncryptedPayload } from './encrypt';
-export { signVapidAuthHeader } from './vapid';
+export { VapidSigner } from './vapid';
 export { WebPushSender } from './send';
 export type { VapidConfig, WebPushSenderOptions } from './send';
 export { PushNotifier } from './notifier';

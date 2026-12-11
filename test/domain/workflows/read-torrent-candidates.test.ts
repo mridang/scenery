@@ -10,7 +10,7 @@ import { databaseFrom } from '@/domain/db/client';
 
 import { MovieRepository } from '@/domain/modules/movies';
 import { SourcesRepository } from '@/domain/modules/sources';
-import { readTorrentCandidates } from '@/domain/workflows';
+import { ReadTorrentCandidates } from '@/domain/workflows';
 import { APP_MIGRATIONS } from '../../helpers/db/migrations';
 import { sqliteD1 } from '../../helpers/db/sqlite-d1';
 import { queryPlan, recordStatements } from '../../helpers/db/plans';
@@ -41,13 +41,13 @@ beforeEach(async () => {
 
 /** The film ids due a lookup. */
 async function candidates(limit: number, force = false): Promise<string[]> {
-  const found = await readTorrentCandidates(db, limit, force);
+  const found = await new ReadTorrentCandidates(db).read(limit, force);
   return [...found.imdbIds];
 }
 
 /** How many films were held back as too fresh. */
 async function tooFresh(): Promise<number> {
-  const found = await readTorrentCandidates(db, 10);
+  const found = await new ReadTorrentCandidates(db).read(10);
   return found.tooFresh;
 }
 
@@ -248,7 +248,7 @@ describe('the newest-release gate against its previous form', () => {
     '%s read movies through movies_newest_posted_idx with no sort',
     async (_name, force) => {
       const { d1: recorded, statements } = recordStatements(d1);
-      await readTorrentCandidates(databaseFrom(recorded), 10, force);
+      await new ReadTorrentCandidates(databaseFrom(recorded)).read(10, force);
       const plans = statements.flatMap((sql) => queryPlan(raw, sql));
       expect(
         plans.some((line) => line.includes('movies_newest_posted_idx')),

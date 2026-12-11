@@ -7,7 +7,7 @@ import {
   OperationRepository,
   OperationsService,
 } from '@/domain/modules/operations';
-import { runOperation } from '@/domain/workflows';
+import { RunOperation } from '@/domain/workflows';
 import { APP_MIGRATIONS } from '../../helpers/db/migrations';
 import { sqliteD1 } from '../../helpers/db/sqlite-d1';
 import type { OperationDeps, OperationRequest } from '@/domain/workflows';
@@ -19,7 +19,7 @@ const result = z.record(z.string(), z.unknown());
 
 /** The operation as logged, with its result read back as an object. */
 async function run(request: OperationRequest) {
-  const row = await runOperation(request, deps);
+  const row = await new RunOperation(deps).run(request);
   return {
     status: row.status,
     result: result.parse(JSON.parse(row.result ?? '{}')),

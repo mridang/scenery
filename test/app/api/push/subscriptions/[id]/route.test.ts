@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import { DELETE } from '@/app/api/push/subscriptions/[id]/route';
-import { subscriptionId } from '@/domain/modules/push';
+import { SubscriptionIds } from '@/domain/modules/push';
 import { APP_MIGRATIONS } from '../../../../../helpers/db/migrations';
 import {
   installCloudflareContext,
@@ -18,7 +18,7 @@ const subscribe = async (endpoint: string): Promise<void> => {
     .prepare(
       `INSERT INTO push_subscriptions (endpoint, p256dh, auth, created_at, id) VALUES (?, 'p', 'a', '2026-01-01', ?)`,
     )
-    .run(endpoint, await subscriptionId(endpoint));
+    .run(endpoint, await new SubscriptionIds().subscriptionId(endpoint));
 };
 const size = (): number =>
   Number(
@@ -44,7 +44,9 @@ afterEach(() => restore());
 describe('DELETE /api/push/subscriptions/{id}', () => {
   it('204s and forgets the subscription', async () => {
     await subscribe('https://push.test/abc');
-    const res = await del(await subscriptionId('https://push.test/abc'));
+    const res = await del(
+      await new SubscriptionIds().subscriptionId('https://push.test/abc'),
+    );
     expect(res.status).toBe(204);
     expect(size()).toBe(0);
   });

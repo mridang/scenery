@@ -9,7 +9,7 @@
 
 import { JsonClient } from '@/domain/http/client';
 
-import { detectHdr, detectQuality, detectRemux } from '../parsing';
+import { TorrentNameParser } from '../parsing';
 import { TorrentioResponseSchema } from './models';
 import type { TorrentioStream } from './models';
 import type { LookupResult, ParsedTorrent, TorrentProvider } from '../../model';
@@ -101,9 +101,9 @@ export class TorrentioProvider implements TorrentProvider {
       source: sourceMatch?.[1] ?? null,
       seeders,
       sizeBytes,
-      quality: detectQuality(haystack),
-      isHdr: detectHdr(haystack),
-      isRemux: detectRemux(haystack),
+      quality: new TorrentNameParser().detectQuality(haystack),
+      isHdr: new TorrentNameParser().detectHdr(haystack),
+      isRemux: new TorrentNameParser().detectRemux(haystack),
     };
   }
 }

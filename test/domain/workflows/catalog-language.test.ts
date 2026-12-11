@@ -1,19 +1,19 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { languageLabel } from '@/domain/workflows/catalog-language';
+import { CatalogLanguage } from '@/domain/workflows/catalog-language';
 
 describe('languageLabel', () => {
   it('maps known ISO codes to names', () => {
-    expect(languageLabel('en')).toBe('English');
-    expect(languageLabel('ja')).toBe('Japanese');
+    expect(new CatalogLanguage().languageLabel('en')).toBe('English');
+    expect(new CatalogLanguage().languageLabel('ja')).toBe('Japanese');
   });
   it('maps the "all" sentinel to "All"', () => {
-    expect(languageLabel('all')).toBe('All');
+    expect(new CatalogLanguage().languageLabel('all')).toBe('All');
   });
   it('maps the unknown-language sentinel "?" to "Unknown"', () => {
-    expect(languageLabel('?')).toBe('Unknown');
+    expect(new CatalogLanguage().languageLabel('?')).toBe('Unknown');
   });
   it('upper-cases codes it does not recognise', () => {
-    expect(languageLabel('xx')).toBe('XX');
+    expect(new CatalogLanguage().languageLabel('xx')).toBe('XX');
   });
 });

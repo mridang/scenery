@@ -16,7 +16,7 @@
  * `Content-Encoding: aes128gcm`.
  */
 
-import { b64uDecode, bs, concatBytes } from './encode';
+import { Base64Url } from './encode';
 
 /** Result of {@link encryptPayload}: the bytes to POST and the salt+key for headers. @public */
 export interface EncryptedPayload {
@@ -28,116 +28,124 @@ export interface EncryptedPayload {
   readonly salt: Uint8Array;
 }
 
-/**
- * Encrypt `plaintext` for a single Web Push recipient. The shape matches
- * what browsers expect when the body is sent with
- * `Content-Encoding: aes128gcm`. @public.
- */
-export async function encryptPayload(opts: {
-  readonly plaintext: Uint8Array;
-  readonly subscriberPublicKeyB64u: string;
-  readonly subscriberAuthB64u: string;
-  /** Override the random salt for deterministic tests. */
-  readonly saltOverride?: Uint8Array;
-  /** Override the server ephemeral keypair for deterministic tests. */
-  readonly serverKeyPairOverride?: CryptoKeyPair;
-}): Promise<EncryptedPayload> {
-  const subPubBytes = b64uDecode(opts.subscriberPublicKeyB64u);
-  const subAuth = b64uDecode(opts.subscriberAuthB64u);
+export class PayloadEncryptor {
+  /**
+   * Encrypt `plaintext` for a single Web Push recipient. The shape matches
+   * what browsers expect when the body is sent with
+   * `Content-Encoding: aes128gcm`. @public.
+   */
+  async encryptPayload(opts: {
+    readonly plaintext: Uint8Array;
+    readonly subscriberPublicKeyB64u: string;
+    readonly subscriberAuthB64u: string;
+    /** Override the random salt for deterministic tests. */
+    readonly saltOverride?: Uint8Array;
+    /** Override the server ephemeral keypair for deterministic tests. */
+    readonly serverKeyPairOverride?: CryptoKeyPair;
+  }): Promise<EncryptedPayload> {
+    const subPubBytes = new Base64Url().b64uDecode(
+      opts.subscriberPublicKeyB64u,
+    );
+    const subAuth = new Base64Url().b64uDecode(opts.subscriberAuthB64u);
 
-  const serverKeyPair =
-    opts.serverKeyPairOverride ??
-    (await crypto.subtle.generateKey(
+    const serverKeyPair =
+      opts.serverKeyPairOverride ??
+      (await crypto.subtle.generateKey(
+        { name: 'ECDH', namedCurve: 'P-256' },
+        true,
+        ['deriveBits'],
+      ));
+
+    const serverPubJwk = await crypto.subtle.exportKey(
+      'jwk',
+      serverKeyPair.publicKey,
+    );
+    const serverPub = jwkToUncompressedPoint(serverPubJwk);
+
+    const subPubKey = await crypto.subtle.importKey(
+      'raw',
+      new Base64Url().bs(subPubBytes),
       { name: 'ECDH', namedCurve: 'P-256' },
-      true,
-      ['deriveBits'],
-    ));
+      false,
+      [],
+    );
+    const sharedSecret = new Uint8Array(
+      await crypto.subtle.deriveBits(
+        { name: 'ECDH', public: subPubKey },
+        serverKeyPair.privateKey,
+        256,
+      ),
+    );
 
-  const serverPubJwk = await crypto.subtle.exportKey(
-    'jwk',
-    serverKeyPair.publicKey,
-  );
-  const serverPub = jwkToUncompressedPoint(serverPubJwk);
-
-  const subPubKey = await crypto.subtle.importKey(
-    'raw',
-    bs(subPubBytes),
-    { name: 'ECDH', namedCurve: 'P-256' },
-    false,
-    [],
-  );
-  const sharedSecret = new Uint8Array(
-    await crypto.subtle.deriveBits(
-      { name: 'ECDH', public: subPubKey },
-      serverKeyPair.privateKey,
-      256,
-    ),
-  );
-
-  // First HKDF (RFC 8291 §3.3): combine subscriber's auth + ECDH.
-  const authInfo = concatBytes(
-    new TextEncoder().encode('WebPush: info'),
-    new Uint8Array([0x00]),
-    subPubBytes,
-    serverPub,
-  );
-  const prkKey = await hkdf(subAuth, sharedSecret, authInfo, 32);
-
-  const salt = opts.saltOverride ?? crypto.getRandomValues(new Uint8Array(16));
-
-  // Content-encryption key (16 bytes) and nonce (12 bytes), per RFC 8188.
-  const cek = await hkdf(
-    salt,
-    prkKey,
-    concatBytes(
-      new TextEncoder().encode('Content-Encoding: aes128gcm'),
+    // First HKDF (RFC 8291 §3.3): combine subscriber's auth + ECDH.
+    const authInfo = new Base64Url().concatBytes(
+      new TextEncoder().encode('WebPush: info'),
       new Uint8Array([0x00]),
-    ),
-    16,
-  );
-  const nonce = await hkdf(
-    salt,
-    prkKey,
-    concatBytes(
-      new TextEncoder().encode('Content-Encoding: nonce'),
-      new Uint8Array([0x00]),
-    ),
-    12,
-  );
+      subPubBytes,
+      serverPub,
+    );
+    const prkKey = await hkdf(subAuth, sharedSecret, authInfo, 32);
 
-  // The 0x02 byte is the single-record padding delimiter; with one record
-  // and no extra padding this is the only padding byte needed.
-  const padded = concatBytes(opts.plaintext, new Uint8Array([0x02]));
-  const cekKey = await crypto.subtle.importKey(
-    'raw',
-    bs(cek),
-    { name: 'AES-GCM' },
-    false,
-    ['encrypt'],
-  );
-  const ciphertext = new Uint8Array(
-    await crypto.subtle.encrypt(
-      { name: 'AES-GCM', iv: bs(nonce) },
-      cekKey,
-      bs(padded),
-    ),
-  );
+    const salt =
+      opts.saltOverride ?? crypto.getRandomValues(new Uint8Array(16));
 
-  // RFC 8188 header: salt(16) || rs(4 big-endian) || idlen(1) || keyid(idlen).
-  const rs = new Uint8Array(4);
-  new DataView(rs.buffer).setUint32(0, 4096, false);
-  const header = concatBytes(
-    salt,
-    rs,
-    new Uint8Array([serverPub.length]),
-    serverPub,
-  );
+    // Content-encryption key (16 bytes) and nonce (12 bytes), per RFC 8188.
+    const cek = await hkdf(
+      salt,
+      prkKey,
+      new Base64Url().concatBytes(
+        new TextEncoder().encode('Content-Encoding: aes128gcm'),
+        new Uint8Array([0x00]),
+      ),
+      16,
+    );
+    const nonce = await hkdf(
+      salt,
+      prkKey,
+      new Base64Url().concatBytes(
+        new TextEncoder().encode('Content-Encoding: nonce'),
+        new Uint8Array([0x00]),
+      ),
+      12,
+    );
 
-  return {
-    body: concatBytes(header, ciphertext),
-    serverPublicKey: serverPub,
-    salt,
-  };
+    // The 0x02 byte is the single-record padding delimiter; with one record
+    // and no extra padding this is the only padding byte needed.
+    const padded = new Base64Url().concatBytes(
+      opts.plaintext,
+      new Uint8Array([0x02]),
+    );
+    const cekKey = await crypto.subtle.importKey(
+      'raw',
+      new Base64Url().bs(cek),
+      { name: 'AES-GCM' },
+      false,
+      ['encrypt'],
+    );
+    const ciphertext = new Uint8Array(
+      await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv: new Base64Url().bs(nonce) },
+        cekKey,
+        new Base64Url().bs(padded),
+      ),
+    );
+
+    // RFC 8188 header: salt(16) || rs(4 big-endian) || idlen(1) || keyid(idlen).
+    const rs = new Uint8Array(4);
+    new DataView(rs.buffer).setUint32(0, 4096, false);
+    const header = new Base64Url().concatBytes(
+      salt,
+      rs,
+      new Uint8Array([serverPub.length]),
+      serverPub,
+    );
+
+    return {
+      body: new Base64Url().concatBytes(header, ciphertext),
+      serverPublicKey: serverPub,
+      salt,
+    };
+  }
 }
 
 /** Translate a P-256 JWK public key into the 65-byte uncompressed point form. */
@@ -145,10 +153,10 @@ function jwkToUncompressedPoint(jwk: JsonWebKey): Uint8Array {
   if (jwk.x === undefined || jwk.y === undefined) {
     throw new Error('JWK is missing x/y coordinates');
   }
-  return concatBytes(
+  return new Base64Url().concatBytes(
     new Uint8Array([0x04]),
-    b64uDecode(jwk.x),
-    b64uDecode(jwk.y),
+    new Base64Url().b64uDecode(jwk.x),
+    new Base64Url().b64uDecode(jwk.y),
   );
 }
 
@@ -174,12 +182,14 @@ async function hmacSha256(
 ): Promise<Uint8Array> {
   const cryptoKey = await crypto.subtle.importKey(
     'raw',
-    bs(key),
+    new Base64Url().bs(key),
     { name: 'HMAC', hash: 'SHA-256' },
     false,
     ['sign'],
   );
-  return new Uint8Array(await crypto.subtle.sign('HMAC', cryptoKey, bs(data)));
+  return new Uint8Array(
+    await crypto.subtle.sign('HMAC', cryptoKey, new Base64Url().bs(data)),
+  );
 }
 
 async function hkdfExpand(
@@ -190,7 +200,7 @@ async function hkdfExpand(
   // The required output never exceeds 32 bytes here, so a single block (T(1)) is enough.
   const block = await hmacSha256(
     prk,
-    concatBytes(info, new Uint8Array([0x01])),
+    new Base64Url().concatBytes(info, new Uint8Array([0x01])),
   );
   return block.slice(0, length);
 }

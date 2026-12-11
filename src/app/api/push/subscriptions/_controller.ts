@@ -11,7 +11,7 @@ import { Api, ApiError } from '@/lib/api';
 import { appOrigins } from '@/lib/cloudflare';
 import { services } from '@/domain/services';
 import { isObject } from '@/domain/json';
-import { isSubscriptionId, subscriptionId } from '@/domain/modules/push';
+import { SubscriptionIds } from '@/domain/modules/push';
 import type { Parsed } from '@/lib/endpoint';
 
 /** A browser `PushSubscription` that has been checked. */
@@ -73,7 +73,7 @@ export const subscriptionsCollection = new Api<undefined>({
     const existed = await push.has(subscription.endpoint);
     await push.subscribe(subscription, new Date().toISOString());
     const created: Created = {
-      id: await subscriptionId(subscription.endpoint),
+      id: await new SubscriptionIds().subscriptionId(subscription.endpoint),
       existed,
     };
     return created;
@@ -98,7 +98,7 @@ export const subscriptionsItem = new Api<SubscriptionTarget>({
 }).on('DELETE', {
   handle: async ({ caller }: { readonly caller: SubscriptionTarget }) => {
     const { id } = caller;
-    if (!id || !isSubscriptionId(id)) {
+    if (!id || !new SubscriptionIds().isSubscriptionId(id)) {
       throw ApiError.notFound('push subscription');
     }
     if (!(await services().push.unsubscribe(id))) {

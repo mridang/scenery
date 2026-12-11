@@ -9,7 +9,7 @@
 
 import { JsonClient } from '@/domain/http/client';
 
-import { detectHdr, detectQuality, detectRemux } from '../parsing';
+import { TorrentNameParser } from '../parsing';
 import { ApibayResponseSchema } from './models';
 import type { ApibayStream } from './models';
 import type { LookupResult, ParsedTorrent, TorrentProvider } from '../../model';
@@ -84,9 +84,9 @@ export class ApibayProvider implements TorrentProvider {
       seeders: Number.isFinite(seeders) ? seeders : null,
       sizeBytes:
         Number.isFinite(sizeNumber) && sizeNumber > 0 ? sizeNumber : null,
-      quality: detectQuality(stream.name),
-      isHdr: detectHdr(stream.name),
-      isRemux: detectRemux(stream.name),
+      quality: new TorrentNameParser().detectQuality(stream.name),
+      isHdr: new TorrentNameParser().detectHdr(stream.name),
+      isRemux: new TorrentNameParser().detectRemux(stream.name),
     };
   }
 }

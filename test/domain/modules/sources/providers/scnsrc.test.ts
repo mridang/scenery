@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import {
   ScnsrcSource,
-  findTitleLink,
+  ScnsrcLinks,
 } from '@/domain/modules/sources/providers/scnsrc';
 
 /**
@@ -182,7 +182,7 @@ describe('findTitleLink', () => {
     ['<h2><a href="u" title="Goto a"></a>'],
     ['no title here'],
   ])('reads %j like the old pattern', (chunk) => {
-    expect(findTitleLink(chunk)).toEqual(before(chunk));
+    expect(new ScnsrcLinks().findTitleLink(chunk)).toEqual(before(chunk));
   });
 
   it('matches the old pattern on seeded random markup', () => {
@@ -212,7 +212,7 @@ describe('findTitleLink', () => {
       for (let piece = 0; piece < 14; piece += 1) {
         chunk += pieces[Math.floor(random() * pieces.length)];
       }
-      expect({ chunk, got: findTitleLink(chunk) }).toEqual({
+      expect({ chunk, got: new ScnsrcLinks().findTitleLink(chunk) }).toEqual({
         chunk,
         got: before(chunk),
       });
@@ -221,6 +221,6 @@ describe('findTitleLink', () => {
 
   it('agrees on a long adversarial input', () => {
     const chunk = `<h2><a href="x" ${'title="Goto a" '.repeat(3000)}`;
-    expect(findTitleLink(chunk)).toEqual(before(chunk));
+    expect(new ScnsrcLinks().findTitleLink(chunk)).toEqual(before(chunk));
   });
 });

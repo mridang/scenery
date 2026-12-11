@@ -205,4 +205,32 @@ export default [
       'no-restricted-imports': ['error', { patterns: [noApp] }],
     },
   },
+  {
+    // Behaviour lives in classes with constructor injection. A module or a
+    // workflow exports classes, types and constants, never a free function.
+    files: ['src/domain/modules/**/*.{ts,tsx}', 'src/domain/workflows/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'ExportNamedDeclaration > FunctionDeclaration',
+          message: 'Export a class, not a function.',
+        },
+        {
+          selector: 'ExportDefaultDeclaration > FunctionDeclaration',
+          message: 'Export a class, not a function.',
+        },
+        {
+          selector:
+            'ExportNamedDeclaration > VariableDeclaration > VariableDeclarator[init.type=/^(ArrowFunctionExpression|FunctionExpression)$/]',
+          message: 'Export a class, not a function expression.',
+        },
+        {
+          selector:
+            'ExportDefaultDeclaration > :matches(ArrowFunctionExpression, FunctionExpression)',
+          message: 'Export a class, not a function expression.',
+        },
+      ],
+    },
+  },
 ];

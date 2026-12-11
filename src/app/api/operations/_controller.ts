@@ -9,7 +9,7 @@
 import { Api, ApiError } from '@/lib/api';
 import { appOrigins } from '@/lib/cloudflare';
 import { services } from '@/domain/services';
-import { runOperation } from '@/domain/workflows';
+import { RunOperation } from '@/domain/workflows';
 import { parseOperationInput } from './_input';
 import { isOperationId, operationResource } from './_resource';
 import { operatorAuth } from './_operator';
@@ -37,7 +37,7 @@ export const operationsCollection = new Api<Operator>({
     invalid: 'The operation is not valid.',
   },
   handle: async ({ input }: { readonly input: OperationRequest }) =>
-    operationResource(await runOperation(input, services())),
+    operationResource(await new RunOperation(services()).run(input)),
   created: true,
   location: (resource) => `/api/operations/${resource.id}`,
   headers: { 'Cache-Control': 'no-store' },

@@ -1,4 +1,4 @@
-import { requestPage } from '../request-page';
+import { PageRequester } from '../request-page';
 import type { ExtractedRelease, FetchResult } from '../model';
 import type { Source } from '../ports';
 
@@ -86,20 +86,22 @@ function afterHeading(chunk: string, at: number): number {
   return skipWhitespace(chunk, at + '<h2>'.length);
 }
 
-/**
- * The first `<h2><a href="URL" ... title="Goto NAME" ...>TEXT</a>` of a chunk
- * as `[url, text]`; reads the same as
- * `/<h2>\s*<a\s+href="([^"]+)"[^>]*title="Goto\s+([^"]+)"[^>]*>([^<]+)<\/a>/`.
- */
-export function findTitleLink(chunk: string): [string, string] | undefined {
-  return chunk
-    .matchAll(/<h2>/gu)
-    .map(({ index: at }): [string, string] | undefined => {
-      const link = hrefAfter(chunk, afterHeading(chunk, at), '<a');
-      const text = link ? linkText(chunk, link.end) : undefined;
-      return link && text !== undefined ? [link.href, text] : undefined;
-    })
-    .find((found) => found !== undefined);
+export class ScnsrcLinks {
+  /**
+   * The first `<h2><a href="URL" ... title="Goto NAME" ...>TEXT</a>` of a chunk
+   * as `[url, text]`; reads the same as
+   * `/<h2>\s*<a\s+href="([^"]+)"[^>]*title="Goto\s+([^"]+)"[^>]*>([^<]+)<\/a>/`.
+   */
+  findTitleLink(chunk: string): [string, string] | undefined {
+    return chunk
+      .matchAll(/<h2>/gu)
+      .map(({ index: at }): [string, string] | undefined => {
+        const link = hrefAfter(chunk, afterHeading(chunk, at), '<a');
+        const text = link ? linkText(chunk, link.end) : undefined;
+        return link && text !== undefined ? [link.href, text] : undefined;
+      })
+      .find((found) => found !== undefined);
+  }
 }
 
 /** The text of the anchor whose `title="Goto ..."` sits in the tag from `from`. */
@@ -159,7 +161,10 @@ export class ScnsrcSource implements Source {
   }
 
   public async fetchPage(pageNumber: number): Promise<FetchResult> {
-    return requestPage(this.transport, this.pageUrl(pageNumber));
+    return new PageRequester().requestPage(
+      this.transport,
+      this.pageUrl(pageNumber),
+    );
   }
 
   public extract(html: string): ExtractedRelease[] {
@@ -177,7 +182,7 @@ export class ScnsrcSource implements Source {
       const end = next ? next.idx : html.length;
       const chunk = html.slice(start, end);
 
-      const titleMatch = findTitleLink(chunk);
+      const titleMatch = new ScnsrcLinks().findTitleLink(chunk);
       const imdbMatch = IMDB_RE.exec(chunk);
       if (!titleMatch || !imdbMatch) {
         return [];

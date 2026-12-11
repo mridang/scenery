@@ -21,10 +21,10 @@ export { pushSubscriptions } from './schema';
 export {
   PushNotifier,
   WebPushSender,
-  encryptPayload,
-  signVapidAuthHeader,
+  PayloadEncryptor,
+  VapidSigner,
 } from './web';
-export { isSubscriptionId, subscriptionId } from './web/subscription-id';
+export { SubscriptionIds } from './web/subscription-id';
 export type {
   BroadcastResult,
   DeliveryOutcome,

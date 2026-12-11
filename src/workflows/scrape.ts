@@ -1,7 +1,7 @@
 import { WorkflowEntrypoint } from 'cloudflare:workers';
 
 import { servicesOf } from '@/domain/services';
-import { readPendingMovies, scrapeSources } from '@/domain/workflows';
+import { ReadPendingMovies, ScrapeSources } from '@/domain/workflows';
 import { errorContext } from '@/utils/tracing';
 
 import type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
@@ -57,7 +57,7 @@ export class ScrapeWorkflow extends WorkflowEntrypoint<
         retry,
         async () => {
           const { sources: scraping, movies } = servicesOf(this.env);
-          const [pageResult] = await scrapeSources(scraping, movies, {
+          const [pageResult] = await new ScrapeSources(scraping, movies).run({
             sourceSlug: slug,
             pageNumbers: [page],
           });
@@ -78,7 +78,7 @@ export class ScrapeWorkflow extends WorkflowEntrypoint<
     // own MovieWorkflow instance. The instance id is the imdb id, so a
     // second dispatch for a movie already in flight is a harmless no-op.
     const pending = await step.do('list-pending', retry, async () =>
-      readPendingMovies(servicesOf(this.env).db, 40),
+      new ReadPendingMovies(servicesOf(this.env).db).read(40),
     );
 
     const dispatched = await pending.reduce<Promise<number>>(

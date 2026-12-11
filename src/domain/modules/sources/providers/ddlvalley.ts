@@ -1,4 +1,4 @@
-import { requestPage } from '../request-page';
+import { PageRequester } from '../request-page';
 import type { ExtractedRelease, FetchResult } from '../model';
 import type { Source } from '../ports';
 
@@ -92,21 +92,23 @@ function titleInTag(
     .find((title) => title !== undefined);
 }
 
-/**
- * The first `<a href="URL" ... title="Download TITLE"` of a chunk as
- * `[url, title]`; reads the same as `/<a\s+href="([^"]+)"[^>]*title="Download\s+([^"]+)"/`.
- */
-export function findDownloadLink(chunk: string): [string, string] | undefined {
-  return chunk
-    .matchAll(/<a/gu)
-    .map(({ index: at }): [string, string] | undefined => {
-      const link = hrefAfter(chunk, at, '<a');
-      const title = link
-        ? titleInTag(chunk, link.end, 'title="Download')
-        : undefined;
-      return link && title ? [link.href, title.value] : undefined;
-    })
-    .find((found) => found !== undefined);
+export class DdlvalleyLinks {
+  /**
+   * The first `<a href="URL" ... title="Download TITLE"` of a chunk as
+   * `[url, title]`; reads the same as `/<a\s+href="([^"]+)"[^>]*title="Download\s+([^"]+)"/`.
+   */
+  findDownloadLink(chunk: string): [string, string] | undefined {
+    return chunk
+      .matchAll(/<a/gu)
+      .map(({ index: at }): [string, string] | undefined => {
+        const link = hrefAfter(chunk, at, '<a');
+        const title = link
+          ? titleInTag(chunk, link.end, 'title="Download')
+          : undefined;
+        return link && title ? [link.href, title.value] : undefined;
+      })
+      .find((found) => found !== undefined);
+  }
 }
 
 /** Removes every `<...>` run; same result as `replaceAll(/<[^>]+>/g, '')`, in linear time. */
@@ -151,7 +153,10 @@ export class DdlvalleySource implements Source {
   }
 
   public async fetchPage(pageNumber: number): Promise<FetchResult> {
-    return requestPage(this.transport, this.pageUrl(pageNumber));
+    return new PageRequester().requestPage(
+      this.transport,
+      this.pageUrl(pageNumber),
+    );
   }
 
   public extract(html: string): ExtractedRelease[] {
@@ -169,7 +174,7 @@ export class DdlvalleySource implements Source {
       const end = next ? next.idx : html.length;
       const chunk = html.slice(start, end);
 
-      const downloadMatch = findDownloadLink(chunk);
+      const downloadMatch = new DdlvalleyLinks().findDownloadLink(chunk);
       const imdbMatch = IMDB_RE.exec(chunk);
       if (!downloadMatch || !imdbMatch) {
         return [];

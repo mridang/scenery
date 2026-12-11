@@ -7,15 +7,7 @@
  * does not decide what to do with the result; the service above it does.
  *
  * ```ts
- * import {
- *   Aes128GcmEncryptor,
- *   Es256VapidSigner,
- *   FetchPushTransport,
- *   Hkdf,
- *   WebCryptoKeyPairSource,
- *   WebCryptoRandomSource,
- *   WebPushSender,
- * } from '@/lib/push';
+ * import { *   Aes128GcmEncryptor, *   Es256VapidSigner, *   FetchPushTransport, *   Hkdf, *   WebCryptoKeyPairSource, *   WebCryptoRandomSource, *   WebPushSender, * } from '@/lib/push';
  * import { systemClock } from '@/utils/clock';
  *
  * const sender = new WebPushSender({

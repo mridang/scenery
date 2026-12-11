@@ -25,7 +25,7 @@ import {
 import {
   SourcesRepository,
   SourcesService,
-  buildSources,
+  SourceRegistry,
 } from './modules/sources';
 import {
   OmdbService,
@@ -38,7 +38,7 @@ import {
   TorrentsService,
   ApibayProvider,
   TorrentioProvider,
-  defaultProviders,
+  DefaultProviders,
 } from './modules/torrents';
 import {
   browserTransport,
@@ -88,7 +88,7 @@ export function servicesFor(env: CloudflareEnv, db: Database): Services {
     get sources() {
       return new SourcesService(
         new SourcesRepository(db),
-        buildSources(
+        new SourceRegistry().buildSources(
           browserTransport(env.SCRAPINGANT_API_KEY),
           'scrapingant-browser',
         ),
@@ -117,7 +117,7 @@ export function servicesFor(env: CloudflareEnv, db: Database): Services {
     },
     torrentProviders: {
       forMovie: () =>
-        defaultProviders(
+        new DefaultProviders().defaultProviders(
           withRetry(proxyTransport(env.SCRAPINGANT_API_KEY)),
           withRetry(genericTransport()),
         ),
@@ -138,7 +138,7 @@ export function servicesFor(env: CloudflareEnv, db: Database): Services {
                 ? new TorrentioProvider({}, proxied)
                 : new ApibayProvider({}, proxied),
             )
-          : defaultProviders(proxied, direct);
+          : new DefaultProviders().defaultProviders(proxied, direct);
       },
     },
     get push() {

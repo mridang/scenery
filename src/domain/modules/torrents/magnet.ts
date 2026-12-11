@@ -29,72 +29,74 @@ const TRACKERS_TTL_MS = 6 * 60 * 60 * 1000;
 const HEX_40 = /^[a-fA-F0-9]{40}$/u;
 const BASE32_32 = /^[A-Z2-7]{32}$/iu;
 
-/** True when `hash` is a syntactically valid BitTorrent info hash. */
-export function isValidInfoHash(hash: string): boolean {
-  return HEX_40.test(hash) || BASE32_32.test(hash);
-}
+export class Magnets {
+  /** True when `hash` is a syntactically valid BitTorrent info hash. */
+  isValidInfoHash(hash: string): boolean {
+    return HEX_40.test(hash) || BASE32_32.test(hash);
+  }
 
-/** Build a `magnet:` URI from an info hash, display name and trackers. */
-export function buildMagnet(
-  infoHash: string,
-  name: string | null,
-  trackers: readonly string[],
-): string {
-  const displayNameParameter =
-    name === null || name === '' ? '' : `&dn=${encodeURIComponent(name)}`;
-  const trackerParams = trackers
-    .map((tracker) => `&tr=${encodeURIComponent(tracker)}`)
-    .join('');
-  return `magnet:?xt=urn:btih:${infoHash}${displayNameParameter}${trackerParams}`;
-}
+  /** Build a `magnet:` URI from an info hash, display name and trackers. */
+  buildMagnet(
+    infoHash: string,
+    name: string | null,
+    trackers: readonly string[],
+  ): string {
+    const displayNameParameter =
+      name === null || name === '' ? '' : `&dn=${encodeURIComponent(name)}`;
+    const trackerParams = trackers
+      .map((tracker) => `&tr=${encodeURIComponent(tracker)}`)
+      .join('');
+    return `magnet:?xt=urn:btih:${infoHash}${displayNameParameter}${trackerParams}`;
+  }
 
-/** The relative URL of the magnet endpoint for a given torrent. */
-export function magnetPath(infoHash: string, name: string | null): string {
-  const query =
-    name === null || name === '' ? '' : `?dn=${encodeURIComponent(name)}`;
-  return `/magnet/${infoHash}${query}`;
+  /** The relative URL of the magnet endpoint for a given torrent. */
+  magnetPath(infoHash: string, name: string | null): string {
+    const query =
+      name === null || name === '' ? '' : `?dn=${encodeURIComponent(name)}`;
+    return `/magnet/${infoHash}${query}`;
+  }
 }
 
 // Per-isolate memo so a burst of clicks doesn't refetch the list; cold isolates fetch once and everything else reuses it for the TTL.
 // eslint-disable-next-line functional/no-let -- the memo lives for the life of the isolate
 let cache: { at: number; trackers: readonly string[] } | null = null;
 
-/** Clear the memoised tracker list. Test-only seam. */
-export function resetTrackerCache(): void {
-  cache = null;
-}
-
-/**
- * The current "best trackers" list, fetched live and memoised. Any
- * failure (network, non-200, empty body) falls back to
- * {@link FALLBACK_TRACKERS} so a magnet is always constructable.
- * @param transport - Injected fetch, so this stays testable and the lib
- * never reaches for a global.
- */
-export async function bestTrackers(
-  transport: typeof fetch,
-): Promise<readonly string[]> {
-  const now = Date.now();
-  if (cache !== null && now - cache.at < TRACKERS_TTL_MS) {
-    return cache.trackers;
+export class TrackerList {
+  /** Clear the memoised tracker list. Test-only seam. */
+  resetTrackerCache(): void {
+    cache = null;
   }
-  try {
-    const response = await transport(TRACKERS_URL);
-    if (!response.ok) {
-      throw new Error(`tracker list HTTP ${response.status}`);
+
+  /**
+   * The current "best trackers" list, fetched live and memoised. Any
+   * failure (network, non-200, empty body) falls back to
+   * {@link FALLBACK_TRACKERS} so a magnet is always constructable.
+   * @param transport - Injected fetch, so this stays testable and the lib
+   * never reaches for a global.
+   */
+  async bestTrackers(transport: typeof fetch): Promise<readonly string[]> {
+    const now = Date.now();
+    if (cache !== null && now - cache.at < TRACKERS_TTL_MS) {
+      return cache.trackers;
     }
-    const body = await response.text();
-    const trackers = body
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0);
-    if (trackers.length === 0) {
-      throw new Error('tracker list empty');
+    try {
+      const response = await transport(TRACKERS_URL);
+      if (!response.ok) {
+        throw new Error(`tracker list HTTP ${response.status}`);
+      }
+      const body = await response.text();
+      const trackers = body
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0);
+      if (trackers.length === 0) {
+        throw new Error('tracker list empty');
+      }
+      // eslint-disable-next-line require-atomic-updates -- a memo: the last write wins and any list is as good
+      cache = { at: now, trackers };
+      return trackers;
+    } catch {
+      return FALLBACK_TRACKERS;
     }
-    // eslint-disable-next-line require-atomic-updates -- a memo: the last write wins and any list is as good
-    cache = { at: now, trackers };
-    return trackers;
-  } catch {
-    return FALLBACK_TRACKERS;
   }
 }

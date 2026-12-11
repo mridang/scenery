@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** The display name of each prestige studio, by TMDB production-company id. */
-interface PrestigeLabels {
+interface PrestigeNames {
   readonly [studioId: number]: string;
 }
 
@@ -16,7 +16,7 @@ interface PrestigeLabels {
  * matched back into display names.
  * @public
  */
-export const PRESTIGE_LABELS: PrestigeLabels = {
+export const PRESTIGE_LABELS: PrestigeNames = {
   178: 'Netflix',
   152_952: 'Apple TV+',
   192_828: 'Apple TV+',
@@ -43,28 +43,30 @@ export const PRESTIGE_LABELS: PrestigeLabels = {
 export const PRESTIGE_IDS: readonly number[] =
   Object.keys(PRESTIGE_LABELS).map(Number);
 
-/**
- * Map the prestige-studio ids a row matched (a JSON array string the
- * catalog query produced via `json_group_array`, e.g. `"[210099,3268]"`)
- * to their distinct display labels. Returns `[]` for null / empty /
- * unparseable input. Two ids that share a label (HBO is 3268 and 7429)
- * collapse to one.
- */
-export function labelsForPrestigeIds(json: string | null): string[] {
-  if (json === null) {
-    return [];
-  }
-  const ids = ((): readonly number[] => {
-    try {
-      const parsed = z.array(z.number()).safeParse(JSON.parse(json));
-      return parsed.success ? parsed.data : [];
-    } catch {
+export class PrestigeLabels {
+  /**
+   * Map the prestige-studio ids a row matched (a JSON array string the
+   * catalog query produced via `json_group_array`, e.g. `"[210099,3268]"`)
+   * to their distinct display labels. Returns `[]` for null / empty /
+   * unparseable input. Two ids that share a label (HBO is 3268 and 7429)
+   * collapse to one.
+   */
+  labelsForPrestigeIds(json: string | null): string[] {
+    if (json === null) {
       return [];
     }
-  })();
-  const labels = ids.flatMap((id) => {
-    const label = PRESTIGE_LABELS[id];
-    return label === undefined ? [] : [label];
-  });
-  return [...new Set(labels)];
+    const ids = ((): readonly number[] => {
+      try {
+        const parsed = z.array(z.number()).safeParse(JSON.parse(json));
+        return parsed.success ? parsed.data : [];
+      } catch {
+        return [];
+      }
+    })();
+    const labels = ids.flatMap((id) => {
+      const label = PRESTIGE_LABELS[id];
+      return label === undefined ? [] : [label];
+    });
+    return [...new Set(labels)];
+  }
 }

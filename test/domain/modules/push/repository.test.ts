@@ -3,7 +3,7 @@ import { databaseFrom } from '@/domain/db/client';
 
 import {
   PushSubscriptionRepository,
-  subscriptionId,
+  SubscriptionIds,
 } from '@/domain/modules/push';
 import { APP_MIGRATIONS } from '../../../helpers/db/migrations';
 import { sqliteD1 } from '../../../helpers/db/sqlite-d1';
@@ -53,7 +53,10 @@ describe('PushSubscriptionRepository (SQLite-backed D1)', () => {
     await repo.upsert({ ...record, auth: 'rotated' }, '2026-06-02T00:00:00Z');
     const rows = raw.prepare('SELECT id, auth FROM push_subscriptions').all();
     expect(rows).toEqual([
-      { id: await subscriptionId(record.endpoint), auth: 'rotated' },
+      {
+        id: await new SubscriptionIds().subscriptionId(record.endpoint),
+        auth: 'rotated',
+      },
     ]);
   });
 
@@ -63,9 +66,11 @@ describe('PushSubscriptionRepository (SQLite-backed D1)', () => {
     await repo.upsert(record, '2026-06-01T00:00:00Z');
     await repo.upsert(other, '2026-06-01T00:00:00Z');
 
-    expect(await repo.removeById(await subscriptionId(record.endpoint))).toBe(
-      true,
-    );
+    expect(
+      await repo.removeById(
+        await new SubscriptionIds().subscriptionId(record.endpoint),
+      ),
+    ).toBe(true);
     expect(await repo.has(record.endpoint)).toBe(false);
     expect(await repo.has(other.endpoint)).toBe(true);
   });
@@ -91,13 +96,19 @@ describe('PushSubscriptionRepository (SQLite-backed D1)', () => {
       .run();
     const repo = new PushSubscriptionRepository(db);
 
-    expect(await repo.removeById(await subscriptionId(record.endpoint))).toBe(
-      true,
-    );
+    expect(
+      await repo.removeById(
+        await new SubscriptionIds().subscriptionId(record.endpoint),
+      ),
+    ).toBe(true);
     expect(await repo.has(record.endpoint)).toBe(false);
     // The other old row was seen on the way and now carries its id.
     expect(raw.prepare('SELECT id FROM push_subscriptions').all()).toEqual([
-      { id: await subscriptionId('https://push.example.test/old2') },
+      {
+        id: await new SubscriptionIds().subscriptionId(
+          'https://push.example.test/old2',
+        ),
+      },
     ]);
   });
 

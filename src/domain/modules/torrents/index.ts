@@ -8,7 +8,7 @@
  * ```ts
  * const torrents = new TorrentsService(new TorrentRepository(db));
  * const { status } = await torrents.lookupOne('tt0133093', providers);
- * const link = buildMagnet(infoHash, title, bestTrackers());
+ * const link = new Magnets().buildMagnet(infoHash, title, await new TrackerList().bestTrackers(fetch));
  * ```
  */
 
@@ -19,17 +19,12 @@ export {
   ApibayProvider,
   TorrentioProvider,
   TorrentLookupManager,
-  defaultProviders,
+  DefaultProviders,
 } from './lookup';
 export type { ApibayOptions, ProviderOptions } from './lookup';
 export { LOOKUP_STATUSES, QUALITIES, TORRENT_PROVIDERS } from './model';
 export { torrentLookups, torrents } from './schema';
-export {
-  buildMagnet,
-  magnetPath,
-  bestTrackers,
-  isValidInfoHash,
-} from './magnet';
+export { Magnets, TrackerList } from './magnet';
 export type {
   LookupResult,
   LookupStatus,

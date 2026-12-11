@@ -5,7 +5,7 @@ import {
   PushNotifier,
   PushService,
   PushSubscriptionRepository,
-  subscriptionId,
+  SubscriptionIds,
 } from '@/domain/modules/push';
 import { APP_MIGRATIONS } from '../../../helpers/db/migrations';
 import { sqliteD1 } from '../../../helpers/db/sqlite-d1';
@@ -51,7 +51,7 @@ describe('PushService', () => {
   it('unsubscribes by id, and says so when there is nothing to remove', async () => {
     await push.subscribe(RECORD, '2026-06-01T00:00:00Z');
 
-    const id = await subscriptionId(ENDPOINT);
+    const id = await new SubscriptionIds().subscriptionId(ENDPOINT);
     const first = await push.unsubscribe(id);
     const second = await push.unsubscribe(id);
 

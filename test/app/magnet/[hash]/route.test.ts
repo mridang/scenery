@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import { NextRequest } from 'next/server';
-import { resetTrackerCache } from '@/domain/modules/torrents/magnet';
+import { TrackerList } from '@/domain/modules/torrents/magnet';
 
 // The endpoint reaches the network via the transport layer; stub the
-// whole transport module so bestTrackers() reads a controlled body
+// whole transport module so new TrackerList().bestTrackers() reads a controlled body
 // instead of hitting cf.trackerslist.com.
 const fakeFetch: typeof fetch = async () =>
   new Response('udp://test-tracker:1337/announce\n');
@@ -34,7 +34,7 @@ function ctx(hash: string): MagnetContext {
 }
 
 describe('GET /magnet/[hash]', () => {
-  beforeEach(() => resetTrackerCache());
+  beforeEach(() => new TrackerList().resetTrackerCache());
 
   it('rejects an invalid info hash with 400', async () => {
     const res = await GET(

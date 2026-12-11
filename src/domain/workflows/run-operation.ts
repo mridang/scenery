@@ -11,9 +11,9 @@
 
 import { errorMessage, logError } from '@/utils/log';
 import { logInfo } from '@/utils/log/log';
-import { readPendingMovies } from './read-pending-movies';
-import { readTorrentCandidates } from './read-torrent-candidates';
-import { scrapeSources } from './scrape-sources';
+import { ReadPendingMovies } from './read-pending-movies';
+import { ReadTorrentCandidates } from './read-torrent-candidates';
+import { ScrapeSources } from './scrape-sources';
 import type { Database } from '@/lib/cloudflare';
 import type { MoviesService } from '@/domain/modules/movies';
 import type {
@@ -75,7 +75,7 @@ async function enrichBatch({ db, tmdb }: OperationDeps): Promise<{
   talent_scored: number;
 }> {
   await tmdb.ensureGenres();
-  const movieIds = await readPendingMovies(db, 12);
+  const movieIds = await new ReadPendingMovies(db).read(12);
   // eslint-disable-next-line functional/no-loop-statements -- enriched one at a time, in order, to stay within the API's concurrency budget
   for (const imdbId of movieIds) {
     await tmdb.enrichMovie(imdbId);
@@ -110,7 +110,7 @@ async function scrape(
     async (accP, slug) => {
       const acc = await accP;
       try {
-        const result = await scrapeSources(sources, movies, {
+        const result = await new ScrapeSources(sources, movies).run({
           sourceSlug: slug,
           pageNumbers: pages,
         });
@@ -165,7 +165,7 @@ async function findTorrents(
   parameters: PipelineRunParameters,
   limit: number,
 ) {
-  const candidates = await readTorrentCandidates(db, limit);
+  const candidates = await new ReadTorrentCandidates(db).read(limit);
   return torrents.lookupMany({
     imdbIds: candidates.imdbIds,
     providers: torrentProviders.forOperator(parameters.torrent_providers),
@@ -199,47 +199,47 @@ async function perform(
   }
 }
 
-/**
- * Run an operation now and log it: started, then succeeded with its result or
- * failed with the error.
- *
- * @param request - the operation and its checked parameters
- * @param deps - the services it drives
- * @returns the operation's row as logged
- */
-export async function runOperation(
-  request: OperationRequest,
-  deps: OperationDeps,
-): Promise<OperationRow> {
-  const id = crypto.randomUUID();
-  const { type, parameters } = request;
-  await deps.operations.start({
-    id,
-    type,
-    parameters,
-    createdAt: new Date().toISOString(),
-  });
-  try {
-    const result = await perform(request, deps);
-    await deps.operations.finish(
-      id,
-      'succeeded',
-      result,
-      new Date().toISOString(),
-    );
-  } catch (error) {
-    logError({
-      event: 'operations.failed',
+export class RunOperation {
+  constructor(private readonly deps: OperationDeps) {}
+
+  /**
+   * Run an operation now and log it: started, then succeeded with its result or
+   * failed with the error.
+   *
+   * @param request - the operation and its checked parameters
+   * @returns the operation's row as logged
+   */
+  async run(request: OperationRequest): Promise<OperationRow> {
+    const id = crypto.randomUUID();
+    const { type, parameters } = request;
+    await this.deps.operations.start({
       id,
       type,
-      error: errorMessage(error),
+      parameters,
+      createdAt: new Date().toISOString(),
     });
-    await deps.operations.finish(
-      id,
-      'failed',
-      { error: errorMessage(error) },
-      new Date().toISOString(),
-    );
+    try {
+      const result = await perform(request, this.deps);
+      await this.deps.operations.finish(
+        id,
+        'succeeded',
+        result,
+        new Date().toISOString(),
+      );
+    } catch (error) {
+      logError({
+        event: 'operations.failed',
+        id,
+        type,
+        error: errorMessage(error),
+      });
+      await this.deps.operations.finish(
+        id,
+        'failed',
+        { error: errorMessage(error) },
+        new Date().toISOString(),
+      );
+    }
+    return (await this.deps.operations.get(id))!;
   }
-  return (await deps.operations.get(id))!;
 }

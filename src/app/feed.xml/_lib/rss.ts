@@ -7,7 +7,7 @@
 import { Feed } from 'feed';
 import { countOf, formatRating, formatSize } from '@/domain/format';
 
-import { buildMagnet } from '@/domain/modules/torrents';
+import { Magnets } from '@/domain/modules/torrents';
 import type { ScoredMovie } from '@/domain/workflows';
 
 function fmtSize(bytes: number | null): string {
@@ -120,7 +120,7 @@ export function buildFeed(channel: FeedChannel): string {
       ...(row.best_info_hash
         ? {
             enclosure: {
-              url: buildMagnet(
+              url: new Magnets().buildMagnet(
                 row.best_info_hash,
                 row.best_torrent_title,
                 channel.trackers,

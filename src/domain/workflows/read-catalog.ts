@@ -11,7 +11,7 @@
 import { z } from 'zod';
 
 import { CatalogQueries } from './read-catalog-sql';
-import { labelsForPrestigeIds } from './catalog-prestige';
+import { PrestigeLabels } from './catalog-prestige';
 import type { Database } from '@/domain/db/client';
 import type {
   CatalogReader,
@@ -110,7 +110,9 @@ export class ReadCatalog {
 
     const movies: readonly ScoredMovie[] = rows.map((scoredRow) => ({
       row: scoredRow,
-      studios: labelsForPrestigeIds(scoredRow.prestige_ids),
+      studios: new PrestigeLabels().labelsForPrestigeIds(
+        scoredRow.prestige_ids,
+      ),
       genres: genreNames(scoredRow.tmdb_genre_ids, genreLookup),
       cast: castNames(scoredRow.top_cast),
       score: scoredRow.score,

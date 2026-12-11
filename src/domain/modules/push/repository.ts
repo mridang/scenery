@@ -8,7 +8,7 @@
 
 import { eq, isNull } from 'drizzle-orm';
 
-import { endpointForId, subscriptionId } from './web/subscription-id';
+import { SubscriptionIds } from './web/subscription-id';
 import { pushSubscriptions } from './schema';
 import type { Database } from '@/lib/cloudflare';
 import type {
@@ -29,7 +29,7 @@ export class PushSubscriptionRepository implements PushSubscriptionStore {
     record: PushSubscriptionRecord,
     nowIso: string,
   ): Promise<void> {
-    const id = await subscriptionId(record.endpoint);
+    const id = await new SubscriptionIds().subscriptionId(record.endpoint);
     await this.db
       .insert(pushSubscriptions)
       .values({
@@ -96,10 +96,10 @@ export class PushSubscriptionRepository implements PushSubscriptionStore {
     for (const { endpoint } of legacy) {
       await this.db
         .update(pushSubscriptions)
-        .set({ id: await subscriptionId(endpoint) })
+        .set({ id: await new SubscriptionIds().subscriptionId(endpoint) })
         .where(eq(pushSubscriptions.endpoint, endpoint));
     }
-    const match = await endpointForId(
+    const match = await new SubscriptionIds().endpointForId(
       legacy.map((row) => row.endpoint),
       id,
     );

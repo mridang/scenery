@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import {
   DdlvalleySource,
-  findDownloadLink,
+  DdlvalleyLinks,
 } from '@/domain/modules/sources/providers/ddlvalley';
 
 /**
@@ -192,7 +192,7 @@ describe('findDownloadLink', () => {
     ['<a href="u"> title="Download x"'],
     ['no link here'],
   ])('reads %j like the old pattern', (chunk) => {
-    expect(findDownloadLink(chunk)).toEqual(before(chunk));
+    expect(new DdlvalleyLinks().findDownloadLink(chunk)).toEqual(before(chunk));
   });
 
   it('matches the old pattern on seeded random markup', () => {
@@ -220,7 +220,10 @@ describe('findDownloadLink', () => {
       for (let piece = 0; piece < 14; piece += 1) {
         chunk += pieces[Math.floor(random() * pieces.length)];
       }
-      expect({ chunk, got: findDownloadLink(chunk) }).toEqual({
+      expect({
+        chunk,
+        got: new DdlvalleyLinks().findDownloadLink(chunk),
+      }).toEqual({
         chunk,
         got: before(chunk),
       });
@@ -229,6 +232,6 @@ describe('findDownloadLink', () => {
 
   it('agrees on a long adversarial input', () => {
     const chunk = `<a href="x" ${'title="Download '.repeat(3000)}`;
-    expect(findDownloadLink(chunk)).toEqual(before(chunk));
+    expect(new DdlvalleyLinks().findDownloadLink(chunk)).toEqual(before(chunk));
   });
 });

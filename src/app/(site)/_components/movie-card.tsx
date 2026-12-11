@@ -1,5 +1,5 @@
 import { formatSize } from '@/domain/format';
-import { magnetPath } from '@/domain/modules/torrents';
+import { Magnets } from '@/domain/modules/torrents';
 
 import { formatRuntime } from '../_lib/format';
 import {
@@ -68,7 +68,7 @@ export function MovieCardUniform({ movie }: UniformCardProps) {
   const qualityIcon = qualityIconPath(row.best_quality);
   const imdbHref = `https://www.imdb.com/title/${row.imdb_id}/`;
   const magnetHref = row.best_info_hash
-    ? magnetPath(row.best_info_hash, row.best_torrent_title)
+    ? new Magnets().magnetPath(row.best_info_hash, row.best_torrent_title)
     : null;
 
   return (
@@ -214,7 +214,7 @@ export function MovieCardMosaic({ movie, big = false }: MosaicCardProps) {
   const qualityIcon = qualityIconPath(row.best_quality);
   const imdbHref = `https://www.imdb.com/title/${row.imdb_id}/`;
   const magnetHref = row.best_info_hash
-    ? magnetPath(row.best_info_hash, row.best_torrent_title)
+    ? new Magnets().magnetPath(row.best_info_hash, row.best_torrent_title)
     : null;
 
   return (

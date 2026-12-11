@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import { POST } from '@/app/api/push/subscriptions/route';
-import { subscriptionId } from '@/domain/modules/push';
+import { SubscriptionIds } from '@/domain/modules/push';
 import { APP_MIGRATIONS } from '../../../../helpers/db/migrations';
 import {
   installCloudflareContext,
@@ -50,7 +50,7 @@ afterEach(() => restore());
 describe('POST /api/push/subscriptions', () => {
   it('201s a new subscription with its Location and id', async () => {
     const res = await POST(post(GOOD));
-    const id = await subscriptionId(ENDPOINT);
+    const id = await new SubscriptionIds().subscriptionId(ENDPOINT);
     expect(res.status).toBe(201);
     expect(res.headers.get('location')).toBe(
       `https://x/api/push/subscriptions/${id}`,
