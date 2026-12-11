@@ -7,14 +7,16 @@ import {
   installCloudflareContext,
   sqliteD1,
 } from '../../../../helpers/db/sqlite-d1';
-import type { DatabaseSync } from 'node:sqlite';
 import insecure from '../../../../fixtures/app-urls.json';
+import type { DatabaseSync } from 'node:sqlite';
 
 let raw: DatabaseSync;
 let restore: () => void = () => undefined;
 
 /** The stored keys of an endpoint, if it is subscribed. */
-const stored = (endpoint: string): unknown => {
+const stored = (
+  endpoint: string,
+): { p256dh: unknown; auth: unknown } | undefined => {
   const row = raw
     .prepare('SELECT p256dh, auth FROM push_subscriptions WHERE endpoint = ?')
     .get(endpoint);
@@ -22,8 +24,10 @@ const stored = (endpoint: string): unknown => {
     ? undefined
     : { p256dh: row['p256dh'], auth: row['auth'] };
 };
-const size = (): unknown =>
-  raw.prepare('SELECT COUNT(*) AS n FROM push_subscriptions').get()?.['n'];
+const size = (): number =>
+  Number(
+    raw.prepare('SELECT COUNT(*) AS n FROM push_subscriptions').get()?.['n'],
+  );
 
 const ENDPOINT = 'https://push.test/abc';
 const GOOD = { endpoint: ENDPOINT, keys: { p256dh: 'p', auth: 'a' } };

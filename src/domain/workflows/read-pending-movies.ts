@@ -10,7 +10,7 @@
 import { eq, isNull, or } from 'drizzle-orm';
 
 import { movies, tmdbMovies } from '@/domain/db/schema';
-import type { Database } from '@/domain/db/client';
+import type { Database } from '@/lib/cloudflare';
 
 /**
  * Imdb ids that still need a /find lookup: either no tmdb_movies row yet, or a

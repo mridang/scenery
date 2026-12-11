@@ -47,8 +47,8 @@ function fakeSource(opts: {
   };
 }
 
-const count = (table: string): unknown =>
-  raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()?.['n'];
+const count = (table: string): number =>
+  Number(raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()?.['n']);
 
 describe('SourcesService.scrapePage', () => {
   it('stores the snapshot and hands back the releases of a successful page', async () => {

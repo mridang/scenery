@@ -1,5 +1,5 @@
-import { timeAgo } from '@/app/(site)/_lib/format';
 import { Popover } from '@/lib/ui';
+import { timeAgo } from './time-ago';
 import { InstallButton } from './install-button';
 
 import { Logo } from './logo';

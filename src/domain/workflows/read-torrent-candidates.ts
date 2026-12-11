@@ -11,7 +11,7 @@
 import { and, asc, count, eq, gt, lte, ne, notExists } from 'drizzle-orm';
 
 import { movies, torrentLookups } from '@/domain/db/schema';
-import type { Database } from '@/domain/db/client';
+import type { Database } from '@/lib/cloudflare';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 

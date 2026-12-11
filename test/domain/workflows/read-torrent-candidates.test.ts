@@ -39,6 +39,18 @@ beforeEach(async () => {
   db = databaseFrom(d1);
 });
 
+/** The film ids due a lookup. */
+async function candidates(limit: number, force = false): Promise<string[]> {
+  const found = await readTorrentCandidates(db, limit, force);
+  return [...found.imdbIds];
+}
+
+/** How many films were held back as too fresh. */
+async function tooFresh(): Promise<number> {
+  const found = await readTorrentCandidates(db, 10);
+  return found.tooFresh;
+}
+
 /** Seed a movie + release for the seeded `scnsrc` source with a posted_at. */
 async function seedRelease(
   extension: string,
@@ -76,17 +88,15 @@ describe('readTorrentCandidates candidates (SQLite-backed D1)', () => {
   it('returns a mature movie with no lookup row', async () => {
     await seedRelease('m-1', 'tt5000001', old());
 
-    const ids = (await readTorrentCandidates(db, 10)).imdbIds;
+    const ids = await candidates(10);
     expect(ids).toEqual(['tt5000001']);
   });
 
   it('excludes a movie whose newest release is within 24h unless force', async () => {
     await seedRelease('m-fresh', 'tt5000002', recent());
 
-    expect((await readTorrentCandidates(db, 10)).imdbIds).toEqual([]);
-    expect((await readTorrentCandidates(db, 10, true)).imdbIds).toEqual([
-      'tt5000002',
-    ]);
+    expect(await candidates(10)).toEqual([]);
+    expect(await candidates(10, true)).toEqual(['tt5000002']);
   });
 
   it("treats a 'error' lookup as a candidate but 'success' as resolved", async () => {
@@ -95,7 +105,7 @@ describe('readTorrentCandidates candidates (SQLite-backed D1)', () => {
     await seedLookup('tt5000003', 'error');
     await seedLookup('tt5000004', 'success');
 
-    const ids = (await readTorrentCandidates(db, 10)).imdbIds;
+    const ids = await candidates(10);
     expect(ids).toEqual(['tt5000003']);
   });
 
@@ -103,7 +113,7 @@ describe('readTorrentCandidates candidates (SQLite-backed D1)', () => {
     await seedRelease('m-empty', 'tt5000005', old());
     await seedLookup('tt5000005', 'empty');
 
-    expect((await readTorrentCandidates(db, 10)).imdbIds).toEqual([]);
+    expect(await candidates(10)).toEqual([]);
   });
 
   it('orders by newest release ascending and respects the limit', async () => {
@@ -123,7 +133,7 @@ describe('readTorrentCandidates candidates (SQLite-backed D1)', () => {
       new Date(Date.now() - 3 * ONE_DAY_MS).toISOString(),
     );
 
-    const ids = (await readTorrentCandidates(db, 2)).imdbIds;
+    const ids = await candidates(2);
     expect(ids).toEqual(['tt5000010', 'tt5000011']);
   });
 });
@@ -134,14 +144,14 @@ describe('readTorrentCandidates too-fresh count (SQLite-backed D1)', () => {
     await seedRelease('fresh-2', 'tt6000002', recent());
     await seedRelease('mature', 'tt6000003', old());
 
-    expect((await readTorrentCandidates(db, 10)).tooFresh).toBe(2);
+    expect(await tooFresh()).toBe(2);
   });
 
   it('does not count a fresh movie that already has any lookup row', async () => {
     await seedRelease('fresh-looked', 'tt6000004', recent());
     await seedLookup('tt6000004', 'error');
 
-    expect((await readTorrentCandidates(db, 10)).tooFresh).toBe(0);
+    expect(await tooFresh()).toBe(0);
   });
 });
 
@@ -207,13 +217,9 @@ describe('the newest-release gate against its previous form', () => {
         )
         .all(...(force ? [] : [cutoff]))
         .map((row) => String(row['id']));
-    expect((await readTorrentCandidates(db, 10)).imdbIds).toEqual(
-      legacy(false),
-    );
-    expect((await readTorrentCandidates(db, 10, true)).imdbIds).toEqual(
-      legacy(true),
-    );
-    const found = (await readTorrentCandidates(db, 10)).imdbIds;
+    expect(await candidates(10)).toEqual(legacy(false));
+    expect(await candidates(10, true)).toEqual(legacy(true));
+    const found = await candidates(10);
     expect(found.length).toBeGreaterThan(1);
   });
 
@@ -232,7 +238,7 @@ describe('the newest-release gate against its previous form', () => {
       .get(cutoff);
     const expected = Number(row?.['n']);
     expect(expected).toBeGreaterThan(0);
-    expect((await readTorrentCandidates(db, 10)).tooFresh).toBe(expected);
+    expect(await tooFresh()).toBe(expected);
   });
 
   it.each([

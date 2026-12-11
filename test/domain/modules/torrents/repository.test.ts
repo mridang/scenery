@@ -19,8 +19,6 @@ let db: Database;
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const old = (): string => new Date(Date.now() - 3 * ONE_DAY_MS).toISOString(); // >24h ago
-const recent = (): string =>
-  new Date(Date.now() - 60 * 60 * 1000).toISOString(); // 1h ago
 
 beforeEach(async () => {
   const built = sqliteD1(...APP_MIGRATIONS);
@@ -47,18 +45,6 @@ async function seedRelease(
     },
     postedAt,
   );
-}
-
-/** Insert a torrent_lookups row directly with a chosen status. */
-async function seedLookup(imdb: string, status: string): Promise<void> {
-  await d1
-    .prepare(
-      `INSERT INTO torrent_lookups
-         (imdb_id, status, searched_at, attempt_count, result_count)
-       VALUES (?, ?, ?, 1, 0)`,
-    )
-    .bind(imdb, status, new Date().toISOString())
-    .run();
 }
 
 describe('TorrentRepository.persist + totalStored (SQLite-backed D1)', () => {

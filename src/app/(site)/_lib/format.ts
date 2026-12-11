@@ -3,7 +3,7 @@
  * string/number helpers, colocated with the page that uses them.
  */
 
-import { formatDuration, relativeTime } from '@/domain/format';
+import { formatDuration } from '@/domain/format';
 
 /** Minutes → `1h 30m` / `45m`. Null for missing/zero runtimes. */
 export function formatRuntime(min: number | null): string | null {
@@ -11,14 +11,6 @@ export function formatRuntime(min: number | null): string | null {
     return null;
   }
   return formatDuration({ hours: Math.floor(min / 60), minutes: min % 60 });
-}
-
-/** "3 hours ago" style label (`never` when missing/unparseable). */
-export function timeAgo(at: string | null, nowMs: number): string {
-  const parsed = at ? Date.parse(at) : Number.NaN;
-  return Number.isFinite(parsed)
-    ? relativeTime(new Date(parsed), new Date(nowMs))
-    : 'never';
 }
 
 /** Build a `?key=value` query string, dropping empty values. */

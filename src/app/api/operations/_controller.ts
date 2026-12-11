@@ -36,9 +36,8 @@ export const operationsCollection = new Api<Operator>({
     notObject: 'The operation must be a JSON object.',
     invalid: 'The operation is not valid.',
   },
-  handle: async ({ input }: { readonly input: OperationRequest }) => {
-    return operationResource(await runOperation(input, services()));
-  },
+  handle: async ({ input }: { readonly input: OperationRequest }) =>
+    operationResource(await runOperation(input, services())),
   created: true,
   location: (resource) => `/api/operations/${resource.id}`,
   headers: { 'Cache-Control': 'no-store' },

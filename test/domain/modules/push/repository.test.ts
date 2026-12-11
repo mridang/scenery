@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from '@jest/globals';
 import { databaseFrom } from '@/domain/db/client';
 
-import { PushSubscriptionRepository } from '@/domain/modules/push';
-import { subscriptionId } from '@/domain/modules/push';
+import {
+  PushSubscriptionRepository,
+  subscriptionId,
+} from '@/domain/modules/push';
 import { APP_MIGRATIONS } from '../../../helpers/db/migrations';
 import { sqliteD1 } from '../../../helpers/db/sqlite-d1';
 import { queryPlan, recordStatements } from '../../../helpers/db/plans';

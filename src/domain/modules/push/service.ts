@@ -4,9 +4,12 @@
  * The rules of the push module: who is subscribed and how a push reaches them.
  */
 
-import type { PushNotifier } from './web';
-import type { DeliveryOutcome } from './web';
-import type { PushPayload, PushSubscriptionRecord } from './web';
+import type {
+  DeliveryOutcome,
+  PushNotifier,
+  PushPayload,
+  PushSubscriptionRecord,
+} from './web';
 import type { PushSubscriptionRepository } from './repository';
 
 /** Web Push subscriptions and delivery. @public */

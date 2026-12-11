@@ -26,7 +26,7 @@ const source: Source = {
   extract: (html) => [
     {
       externalId: html,
-      imdbId: `tt${html.length}${html.charCodeAt(3)}`,
+      imdbId: `tt${html.length}${html.codePointAt(3)}`,
       title: html,
       url: `https://example.test/${html}`,
       postHtml: html,

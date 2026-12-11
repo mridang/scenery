@@ -14,7 +14,7 @@ import { logInfo } from '@/utils/log/log';
 import { readPendingMovies } from './read-pending-movies';
 import { readTorrentCandidates } from './read-torrent-candidates';
 import { scrapeSources } from './scrape-sources';
-import type { Database } from '@/domain/db/client';
+import type { Database } from '@/lib/cloudflare';
 import type { MoviesService } from '@/domain/modules/movies';
 import type {
   OperationRow,

@@ -3,6 +3,53 @@ import { includeIgnoreFile } from '@eslint/compat';
 import mridangPlugin from '@mridang/eslint-defaults';
 import drizzle from 'eslint-plugin-drizzle';
 
+/** The domain's modules: each is a folder under `src/domain/modules`. */
+const MODULES = ['movies', 'operations', 'push', 'sources', 'tmdb', 'torrents'];
+
+/** A group that bans an import by every path a file could reach it with. */
+const reach = (name, depth = 4) => [
+  `@/domain/${name}`,
+  `@/domain/${name}/**`,
+  ...Array.from({ length: depth }, (_, index) => {
+    const up = '../'.repeat(index + 1);
+    return [`${up}${name}`, `${up}${name}/**`];
+  }).flat(),
+];
+
+const noApp = {
+  group: ['@/app', '@/app/**', '@/workflows', '@/workflows/**'],
+  message:
+    'The domain never imports an entry point: routes, pages and Cloudflare Workflows call the domain, not the other way round.',
+};
+
+/** What a module may not import: another module, a workflow, a view, the root, the database. */
+const moduleBoundary = (own) => [
+  {
+    group: MODULES.filter((name) => name !== own).flatMap((name) => [
+      `@/domain/modules/${name}`,
+      `@/domain/modules/${name}/**`,
+      ...Array.from({ length: 4 }, (_, index) => {
+        const up = '../'.repeat(index + 1);
+        return [`${up}${name}`, `${up}${name}/**`];
+      }).flat(),
+    ]),
+    message:
+      'A module never imports another module. Declare a port in ports.ts and let services.ts satisfy it.',
+  },
+  {
+    group: [
+      ...reach('workflows'),
+      ...reach('views'),
+      '@/domain/services',
+      '@/domain/db',
+      '@/domain/db/**',
+    ],
+    message:
+      'A module never imports a workflow, a view, the composition root or the combined schema.',
+  },
+  noApp,
+];
+
 export default [
   includeIgnoreFile(fileURLToPath(new URL('.gitignore', import.meta.url))),
   {
@@ -86,6 +133,76 @@ export default [
       // the plugin since the underlying check is already covered by
       // next-config-typescript's compiler-level rules.
       '@next/next/no-img-element': 'off',
+    },
+  },
+  ...MODULES.map((name) => ({
+    // Rule 1 and 3 of the domain layout: a module stands alone.
+    files: [`src/domain/modules/${name}/**/*.{ts,tsx}`],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: moduleBoundary(name) }],
+    },
+  })),
+  {
+    // Rule 5: a workflow holds no repository, no table and no database client.
+    // The documented read models (`read-*.ts`) are the exception: their SQL
+    // joins several modules' tables and reads the combined schema.
+    files: ['src/domain/workflows/**/*.ts'],
+    ignores: ['src/domain/workflows/read-*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/repository',
+                '@/domain/modules/*/repository',
+                '**/schema',
+                '@/domain/modules/*/schema',
+                '@/domain/db',
+                '@/domain/db/**',
+                '@/domain/services',
+                ...reach('views'),
+              ],
+              message:
+                'A workflow takes module services as arguments. It imports no repository, table, database client or view.',
+            },
+            noApp,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/domain/workflows/read-*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/domain/services', ...reach('views')],
+              message:
+                'A read model does not import the composition root or a view.',
+            },
+            noApp,
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Everything else in the domain (the platform kit, the views, the
+    // composition root) still never imports an entry point. The one shim is
+    // `worker-extras.ts`: the Worker entry re-exports the Cloudflare Workflow
+    // classes through it, so it is the entry point's own hook and is exempt.
+    ignores: ['src/domain/worker-extras.ts'],
+    files: [
+      'src/domain/*.ts',
+      'src/domain/{db,http,images,transport,views}/**/*.{ts,tsx}',
+    ],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [noApp] }],
     },
   },
 ];

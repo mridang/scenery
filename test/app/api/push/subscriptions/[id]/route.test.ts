@@ -20,8 +20,10 @@ const subscribe = async (endpoint: string): Promise<void> => {
     )
     .run(endpoint, await subscriptionId(endpoint));
 };
-const size = (): unknown =>
-  raw.prepare('SELECT COUNT(*) AS n FROM push_subscriptions').get()?.['n'];
+const size = (): number =>
+  Number(
+    raw.prepare('SELECT COUNT(*) AS n FROM push_subscriptions').get()?.['n'],
+  );
 
 const del = async (id: string) =>
   DELETE(

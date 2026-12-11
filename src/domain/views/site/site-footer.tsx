@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
-import { timeAgo } from '@/app/(site)/_lib/format';
 import { BRAND_NAME } from '@/domain/brand';
+import { timeAgo } from './time-ago';
 import { BrandMark } from './logo';
 import type { LastUpdate } from '@/domain/workflows';
 
