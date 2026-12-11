@@ -3,11 +3,8 @@ import { databaseFrom } from '@/domain/db/client';
 
 import { GET } from '@/app/api/operations/[id]/route';
 import { OperationRepository } from '@/domain/operations/repository';
-import { APP_MIGRATIONS } from '../../../../lib/core/db/migrations';
-import {
-  installCloudflareContext,
-  sqliteD1,
-} from '../../../../lib/core/db/sqlite-d1';
+import { APP_MIGRATIONS } from '../../../../helpers/db/migrations';
+import { installCloudflareContext, sqliteD1 } from '../../../../helpers/db/sqlite-d1';
 
 const ID = '0b8a3f1e-5a53-4a5c-8a1c-0a6c8d8f6a11';
 
@@ -15,7 +12,7 @@ let restore: () => void = () => undefined;
 
 const install = async (env: Record<string, unknown> = {}) => {
   restore();
-  const { d1 } = await sqliteD1(...APP_MIGRATIONS);
+  const { d1 } = sqliteD1(...APP_MIGRATIONS);
   // eslint-disable-next-line require-atomic-updates -- the test's setup runs one step at a time, so nothing else assigns it meanwhile
   restore = installCloudflareContext(d1, env);
   const repository = new OperationRepository(databaseFrom(d1));

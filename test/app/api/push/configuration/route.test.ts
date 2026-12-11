@@ -1,11 +1,18 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
-// eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/lib/core/runtime', () => ({
-  getEnv: () => ({ VAPID_PUBLIC_KEY: 'pub-key' }),
-}));
+import { APP_MIGRATIONS } from '../../../../helpers/db/migrations';
+import { installCloudflareContext, sqliteD1 } from '../../../../helpers/db/sqlite-d1';
+import { GET } from '@/app/api/push/configuration/route';
 
-const { GET } = await import('@/app/api/push/configuration/route');
+let restore: () => void;
+
+beforeEach(() => {
+  restore = installCloudflareContext(sqliteD1(...APP_MIGRATIONS).d1, {
+    VAPID_PUBLIC_KEY: 'pub-key',
+  });
+});
+
+afterEach(() => restore());
 
 describe('GET /api/push/configuration', () => {
   it('answers the VAPID public key, cacheable', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
-import { BRAND_URL, COLOR_SCHEME, INDEX_BY_DEFAULT } from '@/app/_brand';
+import { BRAND_URL, COLOR_SCHEME, INDEX_BY_DEFAULT } from '@/domain/brand';
 import manifest from '@/app/manifest';
 import { html } from '../components/render';
 

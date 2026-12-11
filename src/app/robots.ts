@@ -1,4 +1,4 @@
-import { BRAND_URL, CRAWLABLE_PATHS, PRIVATE_PATHS } from '@/app/_brand';
+import { BRAND_URL, CRAWLABLE_PATHS, PRIVATE_PATHS } from '@/domain/brand';
 import type { MetadataRoute } from 'next';
 
 /**

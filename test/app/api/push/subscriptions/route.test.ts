@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import { subscriptionId } from '@/domain/push/web/subscription-id';
-import insecure from '../../../../fixtures/insecure-urls.json';
+import insecure from '../../../../fixtures/app-urls.json';
 
 const store = new Map<string, { p256dh: string; auth: string }>();
 // eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it

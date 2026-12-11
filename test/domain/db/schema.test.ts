@@ -18,8 +18,8 @@ import {
   torrentLookups,
   torrents,
 } from '@/domain/db/schema';
-import { APP_MIGRATIONS } from '../../lib/core/db/migrations';
-import { sqliteD1 } from '../../lib/core/db/sqlite-d1';
+import { APP_MIGRATIONS } from '../../helpers/db/migrations';
+import { sqliteD1 } from '../../helpers/db/sqlite-d1';
 import type { DatabaseSync } from 'node:sqlite';
 
 const COLLATOR = new Intl.Collator();
@@ -68,7 +68,7 @@ describe('the schema file and the migrations', () => {
   let raw: DatabaseSync;
 
   beforeAll(async () => {
-    ({ raw } = await sqliteD1(...APP_MIGRATIONS));
+    ({ raw } = sqliteD1(...APP_MIGRATIONS));
   });
 
   it('finds the tables of the schema', () => {
@@ -101,7 +101,7 @@ describe('migration 0016_movie_newest_posted', () => {
     const before = APP_MIGRATIONS.filter(
       (file) => COLLATOR.compare(file, '0016') < 0,
     );
-    const { raw: old } = await sqliteD1(...before);
+    const { raw: old } = sqliteD1(...before);
     old.exec(`
       INSERT INTO movies (imdb_id, first_seen_at, last_seen_at) VALUES
         ('tt1', '2026-01-01', '2026-01-01'), ('tt2', '2026-01-01', '2026-01-01');

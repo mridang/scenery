@@ -2,12 +2,9 @@ import { beforeEach, describe, expect, it } from '@jest/globals';
 import { databaseFrom } from '@/domain/db/client';
 
 import { ScrapingRepository } from '@/domain/scraping/repository';
-import { APP_MIGRATIONS } from '../../lib/core/db/migrations';
-import {
-  queryPlan,
-  recordStatements,
-  sqliteD1,
-} from '../../lib/core/db/sqlite-d1';
+import { APP_MIGRATIONS } from '../../helpers/db/migrations';
+import { sqliteD1 } from '../../helpers/db/sqlite-d1';
+import { queryPlan, recordStatements } from '../../helpers/db/plans';
 import type { Database } from '@/domain/db/client';
 import type { ExtractedRelease } from '@/domain/scraping/sources/types';
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
@@ -22,7 +19,7 @@ let raw: DatabaseSync;
 let db: Database;
 
 beforeEach(async () => {
-  const built = await sqliteD1(...APP_MIGRATIONS);
+  const built = sqliteD1(...APP_MIGRATIONS);
   d1 = built.d1;
   raw = built.raw;
   db = databaseFrom(d1);

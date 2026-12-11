@@ -9,7 +9,7 @@ import {
   snapWidth,
 } from '@/domain/images/address';
 import { ALLOWED_HOSTS, ALLOWED_WIDTHS } from '@/domain/images/site';
-import insecure from '../../fixtures/insecure-urls.json';
+import insecure from '../../fixtures/app-urls.json';
 
 /** A host the app takes pictures from. */
 const HOST = ALLOWED_HOSTS?.[0] ?? 'photos.example.org';

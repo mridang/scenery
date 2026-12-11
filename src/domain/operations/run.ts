@@ -20,7 +20,8 @@ import {
   proxyTransport,
   withRetry,
 } from '@/domain/transport';
-import { errorMessage, logInfo } from '@/utils/logging';
+import { errorMessage } from '@/utils/log';
+import { logInfo } from '@/utils/log/log';
 import { OmdbEnricher } from '../omdb';
 import { ScrapeOrchestrator, ScrapingRepository } from '../scraping';
 import { buildEnricher } from '../tmdb';

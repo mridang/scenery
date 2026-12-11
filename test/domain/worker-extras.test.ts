@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
-import { installFakeTracing } from '../lib/core/observability/fake-tracing';
+import { installFakeTracing } from '../helpers/tracing';
 
 const tracing = installFakeTracing();
 

@@ -10,10 +10,11 @@ import {
 } from '@jest/globals';
 import { z } from 'zod';
 
-import { APP_MIGRATIONS } from './lib/core/db/migrations';
-import { installCloudflareContext, sqliteD1 } from './lib/core/db/sqlite-d1';
-import insecure from './fixtures/insecure-urls.json';
-import type { HttpMethod, RouteContext } from '@/lib/core/api';
+import { APP_MIGRATIONS } from './helpers/db/migrations';
+import { installCloudflareContext, sqliteD1 } from './helpers/db/sqlite-d1';
+import insecure from './fixtures/app-urls.json';
+import type { HttpMethod } from '@/lib/api';
+import type { RouteContext } from '@/lib/endpoint';
 
 const COLLATOR = new Intl.Collator();
 
@@ -283,7 +284,7 @@ let restore: () => void;
 beforeEach(async () => {
   runOperation.mockClear();
   runOperation.mockResolvedValue({ done: true });
-  const made = await sqliteD1(...APP_MIGRATIONS);
+  const made = sqliteD1(...APP_MIGRATIONS);
   restore = installCloudflareContext(made.d1, {
     CRON_SECRET: SECRET,
     VAPID_PUBLIC_KEY: 'public-key',
@@ -786,7 +787,7 @@ describe.each(subjects)('$key', ({ key, valid, invalid }) => {
 
     it('is open where no secret is set, as the spec says', async () => {
       restore();
-      const made = await sqliteD1(...APP_MIGRATIONS);
+      const made = sqliteD1(...APP_MIGRATIONS);
       // eslint-disable-next-line require-atomic-updates -- the test's setup runs one step at a time, so nothing else assigns it meanwhile
       restore = installCloudflareContext(made.d1, {});
       const call = await valid();

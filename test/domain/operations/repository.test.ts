@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it } from '@jest/globals';
 
 import { databaseFrom } from '@/domain/db/client';
 import { OperationRepository } from '@/domain/operations/repository';
-import { APP_MIGRATIONS } from '../../lib/core/db/migrations';
-import { sqliteD1 } from '../../lib/core/db/sqlite-d1';
+import { APP_MIGRATIONS } from '../../helpers/db/migrations';
+import { sqliteD1 } from '../../helpers/db/sqlite-d1';
 
 let repository: OperationRepository;
 
 beforeEach(async () => {
-  const { d1 } = await sqliteD1(...APP_MIGRATIONS);
+  const { d1 } = sqliteD1(...APP_MIGRATIONS);
   repository = new OperationRepository(databaseFrom(d1));
 });
 

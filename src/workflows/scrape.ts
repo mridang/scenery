@@ -1,7 +1,7 @@
 import { WorkflowEntrypoint } from 'cloudflare:workers';
 
 import { databaseFrom } from '@/domain/db/client';
-import { setErrorContext } from '@/lib/core/observability/context';
+import { errorContext } from '@/utils/tracing';
 
 import { ScrapeOrchestrator, ScrapingRepository } from '@/domain/scraping';
 import { buildSources } from '@/domain/scraping/sources';
@@ -34,7 +34,7 @@ export class ScrapeWorkflow extends WorkflowEntrypoint<
     event: WorkflowEvent<ScrapeWorkflowParams>,
     step: WorkflowStep,
   ) {
-    await setErrorContext({
+    await errorContext.set({
       'job.name': 'scrape',
       'workflow.instance_id': event.instanceId,
     });

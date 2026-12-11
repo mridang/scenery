@@ -1,7 +1,7 @@
 import { WorkflowEntrypoint } from 'cloudflare:workers';
 
 import { databaseFrom } from '@/domain/db/client';
-import { setErrorContext } from '@/lib/core/observability/context';
+import { errorContext } from '@/utils/tracing';
 
 import { CatalogService } from '@/domain/catalog';
 import { PushSubscriptionRepository } from '@/domain/push';
@@ -37,7 +37,7 @@ export class NotifyWorkflow extends WorkflowEntrypoint<
     event: WorkflowEvent<NotifyWorkflowParams>,
     step: WorkflowStep,
   ) {
-    await setErrorContext({
+    await errorContext.set({
       'job.name': 'notify',
       'workflow.instance_id': event.instanceId,
     });

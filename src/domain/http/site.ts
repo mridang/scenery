@@ -94,4 +94,7 @@ export const DISCOVERY_PATHS: ReadonlySet<string> = new Set([
  * A cache rule for pages that differ from the default `private, no-cache`,
  * keyed by path. None: every page here varies by session.
  */
+/** Where browsers send their policy reports (the Content-Security-Policy `report-uri`). */
+export const CSP_REPORT_PATH = '/csp/reports';
+
 export const PAGE_CACHE_RULES: Readonly<Record<string, string>> = {};

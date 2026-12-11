@@ -10,12 +10,9 @@ import { databaseFrom } from '@/domain/db/client';
 
 import { ScrapingRepository } from '@/domain/scraping/repository';
 import { TorrentRepository } from '@/domain/torrents/repository';
-import { APP_MIGRATIONS } from '../../lib/core/db/migrations';
-import {
-  queryPlan,
-  recordStatements,
-  sqliteD1,
-} from '../../lib/core/db/sqlite-d1';
+import { APP_MIGRATIONS } from '../../helpers/db/migrations';
+import { sqliteD1 } from '../../helpers/db/sqlite-d1';
+import { queryPlan, recordStatements } from '../../helpers/db/plans';
 import type { Database } from '@/domain/db/client';
 import type { ResolvedLookup } from '@/domain/torrents/lookup/types';
 import type { DatabaseSync } from 'node:sqlite';
@@ -36,7 +33,7 @@ const recent = (): string =>
   new Date(Date.now() - 60 * 60 * 1000).toISOString(); // 1h ago
 
 beforeEach(async () => {
-  const built = await sqliteD1(...APP_MIGRATIONS);
+  const built = sqliteD1(...APP_MIGRATIONS);
   d1 = built.d1;
   raw = built.raw;
   db = databaseFrom(d1);

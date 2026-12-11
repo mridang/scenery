@@ -8,8 +8,9 @@
  * Worker, so they are re-exported here.
  */
 
-import { setErrorContext } from '@/lib/core/observability/context';
-import { errorMessage, logError, logInfo } from '@/utils/logging';
+import { errorContext } from '@/utils/tracing';
+import { errorMessage, logError } from '@/utils/log';
+import { logInfo } from '@/utils/log/log';
 
 /**
  * Start one workflow instance. A workflow may transiently fail to start (rate
@@ -55,19 +56,19 @@ const extraHandlers: Partial<ExportedHandler<CloudflareEnv>> = {
   async scheduled(event, env, ctx) {
     switch (event.cron) {
       case '0 6 * * *': {
-        await setErrorContext({ 'job.name': 'scrape' });
+        await errorContext.set({ 'job.name': 'scrape' });
         ctx.waitUntil(
           safeCreate('scrape', env.SCRAPE_WORKFLOW, { pageNumbers: [1] }),
         );
         break;
       }
       case '0 17 * * *': {
-        await setErrorContext({ 'job.name': 'notify' });
+        await errorContext.set({ 'job.name': 'notify' });
         ctx.waitUntil(safeCreate('notify', env.NOTIFY_WORKFLOW, {}));
         break;
       }
       default: {
-        await setErrorContext({ 'job.name': 'unknown' });
+        await errorContext.set({ 'job.name': 'unknown' });
         logInfo({ event: 'cron.unknown', cron: event.cron });
       }
     }

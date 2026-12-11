@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { fetchCapped, isPublicWebUrl } from '@/domain/http/safe-fetch';
-import insecure from '../../fixtures/insecure-urls.json';
+import insecure from '../../fixtures/app-urls.json';
 import type {
   CappedFetchOptions,
   SafeFetcher,

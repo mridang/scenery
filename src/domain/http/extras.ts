@@ -1,15 +1,19 @@
 /**
  * @packageDocumentation
  *
- * What this app adds to the shared edge code (`edge-limits.ts`, used by
- * `serve.ts`): which request counts against which rate limit, beyond the
- * classes every app has. It is the one place an app says what it is protecting.
- * This app has no more than the classes every app has, and no sign-in, so every
- * caller is counted by network address.
+ * What this app adds to the shared edge limiter: which requests count against
+ * which rate limit. Every app has the generic classes (pages, the API, pictures,
+ * discovery files, reports), and this app has no sign-in, so there are no
+ * session cookies and no extra classes.
  */
 
-import { genericLimits } from '@/lib/core/http/edge-limits';
-import type { EdgeLimits } from '@/lib/core/http/edge-limits';
+import { GenericRequestClasses } from '@/lib/cloudflare';
+import type { EdgeLimits } from '@/lib/cloudflare';
+import { CSP_REPORT_PATH, DISCOVERY_PATHS, STATIC_PREFIXES } from './site';
 
-/** What this app counts, and how a request is sorted into it. */
-export const EDGE_LIMITS: EdgeLimits = genericLimits(undefined);
+/** The edge limits of this app, read by the edge limiter in `protections.ts`. */
+export const EDGE_LIMITS: EdgeLimits = new GenericRequestClasses({
+  staticPrefixes: STATIC_PREFIXES,
+  discoveryPaths: DISCOVERY_PATHS,
+  reportPath: CSP_REPORT_PATH,
+}).limits(undefined);

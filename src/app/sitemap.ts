@@ -1,4 +1,4 @@
-import { BRAND_URL, SITEMAP_PAGES } from '@/app/_brand';
+import { BRAND_URL, SITEMAP_PAGES } from '@/domain/brand';
 import type { MetadataRoute } from 'next';
 
 /**
