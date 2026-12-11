@@ -7,8 +7,7 @@ import { database } from '@/domain/db/client';
 
 import { jsonLdText, landingJsonLd } from '@/domain/seo';
 
-import { SiteFooter } from '@/components/site/site-footer';
-import { SiteHeader } from '@/components/site/site-header';
+import { SiteFooter, SiteHeader } from '@/domain/site/views';
 
 import { ComingSoon } from './_components/coming-soon';
 import { FilterBar } from './_components/filter-bar';

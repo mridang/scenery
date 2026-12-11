@@ -1,5 +1,5 @@
-import { Logo } from '@/components/site/logo';
-import { Container } from '@/components/ui/layout';
+import { Logo } from '@/domain/site/views';
+import { Container } from '@/lib/ui';
 import type { ReactElement, ReactNode } from 'react';
 
 /**

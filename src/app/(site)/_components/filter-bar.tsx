@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import { Popover } from '@/components/ui/popover';
+import { Popover } from '@/lib/ui';
 import { languageLabel } from '@/domain/catalog/language';
 import { buildQuery } from '../_lib/format';
 import type { LangCount, PageViewOptions } from '@/domain/catalog';

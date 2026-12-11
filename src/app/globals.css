@@ -16,6 +16,18 @@
   --color-accent: #8ea2ff;
   --color-highlight: var(--accent);
   --color-on-highlight: #fff;
+
+  /* The colours `lib/ui` draws with. None is used by a page yet, so these
+   * values change no current look; they are plumbline's. */
+  --color-night: #0b0a1f;
+  --color-on-night: #f4f4ff;
+  --color-failed: #b91c1c;
+  --color-warned: #a16207;
+  --color-passed: #15803d;
+  --color-skipped: #57534e;
+  --color-success: var(--color-passed);
+  --color-error-tint: oklch(97.1% 0.013 17.38);
+  --color-error-ink: oklch(44.4% 0.177 26.899);
 }
 
 @theme inline {
