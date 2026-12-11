@@ -15,10 +15,7 @@
 import { runtime } from '@/lib/cloudflare';
 import { database, databaseFrom } from './db/client';
 import { MovieRepository, MoviesService } from './modules/movies';
-import {
-  OperationRepository,
-  OperationsService,
-} from './modules/operations';
+import { OperationRepository, OperationsService } from './modules/operations';
 import {
   PushNotifier,
   PushService,

@@ -44,8 +44,7 @@ describe('SourcesRepository (SQLite-backed D1)', () => {
 
   it('nextAttemptNumber reads the newest attempt through the attempt index', async () => {
     const { d1: recorded, statements } = recordStatements(d1);
-    const sourceId = (await new SourcesRepository(db).findSource('scnsrc'))!
-      .id;
+    const sourceId = (await new SourcesRepository(db).findSource('scnsrc'))!.id;
     await new SourcesRepository(databaseFrom(recorded)).nextAttemptNumber(
       sourceId,
       1,

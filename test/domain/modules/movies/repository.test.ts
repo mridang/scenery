@@ -73,10 +73,7 @@ describe('MovieRepository (SQLite-backed D1)', () => {
 });
 
 describe('MovieRepository.upsertRelease and movies.newest_posted_at', () => {
-  const release = (
-    externalId: string,
-    postedAt?: string,
-  ): ReleaseInput => ({
+  const release = (externalId: string, postedAt?: string): ReleaseInput => ({
     externalId,
     imdbId: 'tt8000001',
     title: externalId,

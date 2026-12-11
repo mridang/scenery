@@ -21,7 +21,12 @@ import {
 
 import { PRESTIGE_IDS } from './catalog-prestige';
 import { BUDGET_BYTES } from './catalog-types';
-import type { CatalogStats, LangCount, LastUpdate, ScoredRow } from './catalog-types';
+import type {
+  CatalogStats,
+  LangCount,
+  LastUpdate,
+  ScoredRow,
+} from './catalog-types';
 import type { SQL } from 'drizzle-orm';
 import type { Database } from '@/domain/db/client';
 

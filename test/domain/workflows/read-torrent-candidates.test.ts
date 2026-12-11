@@ -75,16 +75,18 @@ async function seedLookup(imdb: string, status: string): Promise<void> {
 describe('readTorrentCandidates candidates (SQLite-backed D1)', () => {
   it('returns a mature movie with no lookup row', async () => {
     await seedRelease('m-1', 'tt5000001', old());
-    
+
     const ids = (await readTorrentCandidates(db, 10)).imdbIds;
     expect(ids).toEqual(['tt5000001']);
   });
 
   it('excludes a movie whose newest release is within 24h unless force', async () => {
     await seedRelease('m-fresh', 'tt5000002', recent());
-    
+
     expect((await readTorrentCandidates(db, 10)).imdbIds).toEqual([]);
-    expect((await readTorrentCandidates(db, 10, true)).imdbIds).toEqual(['tt5000002']);
+    expect((await readTorrentCandidates(db, 10, true)).imdbIds).toEqual([
+      'tt5000002',
+    ]);
   });
 
   it("treats a 'error' lookup as a candidate but 'success' as resolved", async () => {
@@ -92,7 +94,7 @@ describe('readTorrentCandidates candidates (SQLite-backed D1)', () => {
     await seedRelease('m-ok', 'tt5000004', old());
     await seedLookup('tt5000003', 'error');
     await seedLookup('tt5000004', 'success');
-    
+
     const ids = (await readTorrentCandidates(db, 10)).imdbIds;
     expect(ids).toEqual(['tt5000003']);
   });
@@ -100,7 +102,7 @@ describe('readTorrentCandidates candidates (SQLite-backed D1)', () => {
   it("also excludes movies with an 'empty' lookup (any non-error status)", async () => {
     await seedRelease('m-empty', 'tt5000005', old());
     await seedLookup('tt5000005', 'empty');
-    
+
     expect((await readTorrentCandidates(db, 10)).imdbIds).toEqual([]);
   });
 
@@ -120,7 +122,7 @@ describe('readTorrentCandidates candidates (SQLite-backed D1)', () => {
       'tt5000012',
       new Date(Date.now() - 3 * ONE_DAY_MS).toISOString(),
     );
-    
+
     const ids = (await readTorrentCandidates(db, 2)).imdbIds;
     expect(ids).toEqual(['tt5000010', 'tt5000011']);
   });
@@ -131,18 +133,17 @@ describe('readTorrentCandidates too-fresh count (SQLite-backed D1)', () => {
     await seedRelease('fresh-1', 'tt6000001', recent());
     await seedRelease('fresh-2', 'tt6000002', recent());
     await seedRelease('mature', 'tt6000003', old());
-    
+
     expect((await readTorrentCandidates(db, 10)).tooFresh).toBe(2);
   });
 
   it('does not count a fresh movie that already has any lookup row', async () => {
     await seedRelease('fresh-looked', 'tt6000004', recent());
     await seedLookup('tt6000004', 'error');
-    
+
     expect((await readTorrentCandidates(db, 10)).tooFresh).toBe(0);
   });
 });
-
 
 /** The gate as it was written before movies.newest_posted_at: a subquery per movie. */
 const LEGACY_NEWEST = `(SELECT MAX(COALESCE(r.posted_at, r.first_seen_at))
@@ -206,8 +207,12 @@ describe('the newest-release gate against its previous form', () => {
         )
         .all(...(force ? [] : [cutoff]))
         .map((row) => String(row['id']));
-        expect((await readTorrentCandidates(db, 10)).imdbIds).toEqual(legacy(false));
-    expect((await readTorrentCandidates(db, 10, true)).imdbIds).toEqual(legacy(true));
+    expect((await readTorrentCandidates(db, 10)).imdbIds).toEqual(
+      legacy(false),
+    );
+    expect((await readTorrentCandidates(db, 10, true)).imdbIds).toEqual(
+      legacy(true),
+    );
     const found = (await readTorrentCandidates(db, 10)).imdbIds;
     expect(found.length).toBeGreaterThan(1);
   });

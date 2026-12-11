@@ -8,10 +8,7 @@
 
 import { eq, isNull } from 'drizzle-orm';
 
-import {
-  endpointForId,
-  subscriptionId,
-} from './web/subscription-id';
+import { endpointForId, subscriptionId } from './web/subscription-id';
 import { pushSubscriptions } from './schema';
 import type { Database } from '@/lib/cloudflare';
 import type {

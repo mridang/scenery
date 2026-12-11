@@ -8,7 +8,6 @@ import type {
   TorrentProviderName,
 } from './model';
 
-
 /** All DB writes for torrent lookups and per-torrent rows. @public */
 export class TorrentRepository {
   public constructor(private readonly db: Database) {}

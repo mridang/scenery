@@ -1,4 +1,8 @@
-import { bestTrackers, buildMagnet, isValidInfoHash } from '@/domain/modules/torrents';
+import {
+  bestTrackers,
+  buildMagnet,
+  isValidInfoHash,
+} from '@/domain/modules/torrents';
 import { ApiError } from '@/lib/api';
 import { genericTransport, withRetry } from '@/domain/transport';
 import type { NextRequest } from 'next/server';

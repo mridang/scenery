@@ -1,28 +1,27 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
+import { DELETE } from '@/app/api/push/subscriptions/[id]/route';
 import { subscriptionId } from '@/domain/modules/push';
+import { APP_MIGRATIONS } from '../../../../../helpers/db/migrations';
+import {
+  installCloudflareContext,
+  sqliteD1,
+} from '../../../../../helpers/db/sqlite-d1';
+import type { DatabaseSync } from 'node:sqlite';
 
-const store = new Set<string>();
-// eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/domain/db/client', () => ({
-  database: () => ({}),
-}));
-// eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/domain/modules/push', () => ({
-  PushSubscriptionRepository: class {
-    public async removeById(id: string) {
-      for (const endpoint of store) {
-        if ((await subscriptionId(endpoint)) === id) {
-          store.delete(endpoint);
-          return true;
-        }
-      }
-      return false;
-    }
-  },
-}));
+let raw: DatabaseSync;
+let restore: () => void = () => undefined;
 
-const { DELETE } = await import('@/app/api/push/subscriptions/[id]/route');
+/** Subscribe an endpoint the way the API stores it. */
+const subscribe = async (endpoint: string): Promise<void> => {
+  raw
+    .prepare(
+      `INSERT INTO push_subscriptions (endpoint, p256dh, auth, created_at, id) VALUES (?, 'p', 'a', '2026-01-01', ?)`,
+    )
+    .run(endpoint, await subscriptionId(endpoint));
+};
+const size = (): unknown =>
+  raw.prepare('SELECT COUNT(*) AS n FROM push_subscriptions').get()?.['n'];
 
 const del = async (id: string) =>
   DELETE(
@@ -32,31 +31,37 @@ const del = async (id: string) =>
     },
   );
 
-beforeEach(() => store.clear());
+beforeEach(() => {
+  const made = sqliteD1(...APP_MIGRATIONS);
+  raw = made.raw;
+  restore = installCloudflareContext(made.d1, {});
+});
+
+afterEach(() => restore());
 
 describe('DELETE /api/push/subscriptions/{id}', () => {
   it('204s and forgets the subscription', async () => {
-    store.add('https://push.test/abc');
+    await subscribe('https://push.test/abc');
     const res = await del(await subscriptionId('https://push.test/abc'));
     expect(res.status).toBe(204);
-    expect(store.size).toBe(0);
+    expect(size()).toBe(0);
   });
 
   it.each(['abc', 'F'.repeat(64), 'f'.repeat(63), `${'f'.repeat(63)}g`])(
     '404s without looking anything up for the id %s, which cannot be a subscription',
     async (id) => {
-      store.add('https://push.test/abc');
+      await subscribe('https://push.test/abc');
       const res = await del(id);
       expect(res.status).toBe(404);
-      expect(store.size).toBe(1);
+      expect(size()).toBe(1);
     },
   );
 
   it('404s as a problem for a subscription that is not there', async () => {
-    store.add('https://push.test/abc');
+    await subscribe('https://push.test/abc');
     const res = await del('f'.repeat(64));
     expect(res.status).toBe(404);
     expect(res.headers.get('content-type')).toBe('application/problem+json');
-    expect(store.size).toBe(1);
+    expect(size()).toBe(1);
   });
 });

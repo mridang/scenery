@@ -6,7 +6,13 @@
  * migration declares that key, this file does not import the other module.
  */
 
-import { index, integer, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core';
+import {
+  index,
+  integer,
+  sqliteTable,
+  text,
+  unique,
+} from 'drizzle-orm/sqlite-core';
 
 /**
  * One row per film, keyed by its IMDb id: the only identifier every source

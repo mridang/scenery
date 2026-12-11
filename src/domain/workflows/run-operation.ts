@@ -27,7 +27,10 @@ import type {
   TorrentProviderName,
   TorrentsService,
 } from '@/domain/modules/torrents';
-import type { OperationRequest, PipelineRunParameters } from './run-operation-types';
+import type {
+  OperationRequest,
+  PipelineRunParameters,
+} from './run-operation-types';
 
 /** Starts the daily notification, which runs apart from the request. */
 export interface NotifyTrigger {
@@ -66,10 +69,7 @@ export interface OperationDeps {
  * under the per-invocation subrequest limit, with no runtime budget
  * bookkeeping; the real recurring enrichment is the scheduled EnrichWorkflow.
  */
-async function enrichBatch({
-  db,
-  tmdb,
-}: OperationDeps): Promise<{
+async function enrichBatch({ db, tmdb }: OperationDeps): Promise<{
   movies: number;
   people: number;
   talent_scored: number;

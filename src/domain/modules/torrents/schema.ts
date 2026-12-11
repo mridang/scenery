@@ -7,7 +7,13 @@
  * the other module.
  */
 
-import { index, integer, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core';
+import {
+  index,
+  integer,
+  sqliteTable,
+  text,
+  unique,
+} from 'drizzle-orm/sqlite-core';
 
 import { LOOKUP_STATUSES, QUALITIES, TORRENT_PROVIDERS } from './model';
 

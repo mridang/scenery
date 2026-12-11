@@ -1,11 +1,6 @@
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  jest,
-} from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+
+import { POST } from '@/app/api/operations/route';
 
 import { APP_MIGRATIONS } from '../../../helpers/db/migrations';
 import {
@@ -14,20 +9,18 @@ import {
 } from '../../../helpers/db/sqlite-d1';
 import type { DatabaseSync } from 'node:sqlite';
 
-import type { OperationRequest } from '@/domain/workflows';
-
-const runOperation = jest.fn<
-  (request: OperationRequest) => Promise<Record<string, unknown>>
->(async () => ({ done: true }));
-// eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/domain/workflows/run-operation', () => ({
-  runOperation,
-}));
-
-const { POST } = await import('@/app/api/operations/route');
-
 let raw: DatabaseSync;
 let restore: () => void = () => undefined;
+
+/** A Workflow binding that answers as given. */
+const notifyWorkflow = (outcome: 'starts' | 'fails') => ({
+  create: async () => {
+    if (outcome === 'fails') {
+      throw new Error('OMDB is down');
+    }
+    return { id: 'inst-1', status: async () => ({ status: 'queued' }) };
+  },
+});
 
 const install = async (env: Record<string, unknown> = {}) => {
   restore();
@@ -38,9 +31,10 @@ const install = async (env: Record<string, unknown> = {}) => {
 };
 
 beforeEach(async () => {
-  runOperation.mockClear();
-  runOperation.mockResolvedValue({ done: true });
-  await install();
+  await install({
+    NOTIFY_WORKFLOW: notifyWorkflow('starts'),
+    OMDB_API_KEY: 'k',
+  });
 });
 
 afterEach(() => restore());
@@ -79,22 +73,18 @@ describe('POST /api/operations', () => {
       type: 'omdb_backfill',
       status: 'succeeded',
       parameters: { limit: 5 },
-      result: { done: true },
+      result: { limit: 5, scanned: 0, found: 0, not_found: 0, errored: 0 },
     });
     expect(res.headers.get('location')).toBe(
       `https://app.test/api/operations/${String(operation['id'])}`,
     );
     expect(Date.parse(String(operation['created_at']))).not.toBeNaN();
     expect(Date.parse(String(operation['finished_at']))).not.toBeNaN();
-    expect(runOperation.mock.calls[0]?.[0]).toEqual({
-      type: 'omdb_backfill',
-      parameters: { limit: 5 },
-    });
     expect(stored()).toHaveLength(1);
   });
 
   it('answers 201 with a failed operation, and only the error message, when the run throws', async () => {
-    runOperation.mockRejectedValue(new Error('OMDB is down'));
+    await install({ NOTIFY_WORKFLOW: notifyWorkflow('fails') });
     const res = await start({ type: 'push_trigger' });
     expect(res.status).toBe(201);
     expect(await res.json()).toMatchObject({
@@ -112,7 +102,6 @@ describe('POST /api/operations', () => {
     expect(res.headers.get('content-type')).toBe('application/problem+json');
     const { errors } = await res.json<{ errors: string[] }>();
     expect(errors).toEqual(['parameters.limit: a whole number from 1 to 200.']);
-    expect(runOperation).not.toHaveBeenCalled();
     expect(stored()).toHaveLength(0);
   });
 
@@ -123,17 +112,20 @@ describe('POST /api/operations', () => {
     expect(notJson.status).toBe(415);
     const notObject = await post('[]');
     expect(notObject.status).toBe(400);
-    expect(runOperation).not.toHaveBeenCalled();
   });
 
   describe('where a secret is set', () => {
-    beforeEach(async () => install({ CRON_SECRET: 'shh' }));
+    beforeEach(async () =>
+      install({
+        CRON_SECRET: 'shh',
+        NOTIFY_WORKFLOW: notifyWorkflow('starts'),
+      }),
+    );
 
     it('answers 401 asking for a bearer token, without running anything', async () => {
       const res = await start({ type: 'push_trigger' });
       expect(res.status).toBe(401);
       expect(res.headers.get('www-authenticate')).toBe('Bearer');
-      expect(runOperation).not.toHaveBeenCalled();
       expect(stored()).toHaveLength(0);
     });
 

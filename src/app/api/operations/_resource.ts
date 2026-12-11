@@ -4,7 +4,10 @@
  * Operations on the wire: the representation `/api/operations` sends.
  */
 
-import type { OperationStatus, OperationType } from '@/domain/modules/operations';
+import type {
+  OperationStatus,
+  OperationType,
+} from '@/domain/modules/operations';
 import type { OperationRow } from '@/domain/modules/operations';
 
 const UUID_PATTERN =

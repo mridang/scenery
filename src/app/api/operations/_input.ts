@@ -19,7 +19,10 @@ import {
   MIN_OMDB_LIMIT,
   PIPELINE_STEPS,
 } from '@/domain/workflows';
-import type { OperationRequest, PipelineRunParameters } from '@/domain/workflows';
+import type {
+  OperationRequest,
+  PipelineRunParameters,
+} from '@/domain/workflows';
 
 /** The checked request, or what was wrong with it. */
 export type OperationInput =
