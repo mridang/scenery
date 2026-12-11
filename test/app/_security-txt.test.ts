@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { BRAND_URL, SECURITY_POLICY_URL } from '@/app/_brand';
+import { BRAND_URL, SECURITY_POLICY_URL } from '@/domain/brand';
 import { SECURITY_TXT_VALID_DAYS, securityTxt } from '@/app/_security-txt';
 
 /** Matches a mailto contact address. */

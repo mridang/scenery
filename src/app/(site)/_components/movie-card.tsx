@@ -1,5 +1,5 @@
-import { formatSize } from '@/lib/intl';
-import { magnetPath } from '@/lib/magnet';
+import { formatSize } from '@/domain/format';
+import { magnetPath } from '@/domain/magnet';
 
 import { formatRuntime } from '../_lib/format';
 import {

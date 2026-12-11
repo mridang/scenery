@@ -1,4 +1,4 @@
-import { formatSize } from '@/lib/intl';
+import { formatSize } from '@/domain/format';
 
 import { formatRuntime } from '../_lib/format';
 import { backdropUrl } from '../_lib/tmdb-image';

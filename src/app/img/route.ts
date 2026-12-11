@@ -16,7 +16,7 @@ import {
   imagesBinding,
   ImageService,
   runInBackground,
-} from '@/lib/cloudflare/images/server';
+} from '@/domain/images/server';
 
 /**
  * `GET /img?url=…&w=…`: the picture at `url`, scaled to the nearest

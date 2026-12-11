@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from '@jest/globals';
 
-import { BRAND_NAME, BRAND_URL, SECURITY_CONTACT } from '@/app/_brand';
+import { BRAND_NAME, BRAND_URL, SECURITY_CONTACT } from '@/domain/brand';
 
 const BLOCKQUOTE_LINE = /\n> .+/u;
 const H2_LINE = /\n## .+/u;

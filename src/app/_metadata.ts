@@ -15,7 +15,7 @@ import {
   COLOR_SCHEME,
   INDEX_BY_DEFAULT,
   THEME_COLOR,
-} from '@/app/_brand';
+} from '@/domain/brand';
 import type { Metadata, Viewport } from 'next';
 
 /** The tab title of a page called `title`: its own name, then the app's. */

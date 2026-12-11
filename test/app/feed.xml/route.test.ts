@@ -2,17 +2,14 @@ import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals';
 import { NextRequest } from 'next/server';
 import { databaseFrom } from '@/domain/db/client';
 
-import { APP_MIGRATIONS } from '../../lib/core/db/migrations';
-import {
-  installCloudflareContext,
-  sqliteD1,
-} from '../../lib/core/db/sqlite-d1';
+import { APP_MIGRATIONS } from '../../helpers/db/migrations';
+import { installCloudflareContext, sqliteD1 } from '../../helpers/db/sqlite-d1';
 
 let d1: D1Database;
 let restore: (() => void) | undefined;
 
 beforeAll(async () => {
-  const made = await sqliteD1(...APP_MIGRATIONS);
+  const made = sqliteD1(...APP_MIGRATIONS);
   d1 = made.d1;
   // The route reads the binding from the request context; install a real one
   // over the seeded database so `database()` resolves to it.
@@ -25,7 +22,7 @@ afterAll(() => {
 
 // Keep the feed hermetic: bestTrackers is handed a stub transport that never touches the network, so it falls back to the static tracker list.
 // eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/lib/transport', () => {
+jest.unstable_mockModule('@/domain/transport', () => {
   const stubFetch: typeof fetch = async () => new Response('', { status: 500 });
   return {
     genericTransport: () => stubFetch,

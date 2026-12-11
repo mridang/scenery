@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { z } from 'zod';
 
-import { BRAND_URL, CRAWLABLE_PATHS, PRIVATE_PATHS } from '@/app/_brand';
+import { BRAND_URL, CRAWLABLE_PATHS, PRIVATE_PATHS } from '@/domain/brand';
 import robots from '@/app/robots';
 
 /** Matches trailing dollar. */

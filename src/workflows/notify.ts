@@ -1,13 +1,13 @@
 import { WorkflowEntrypoint } from 'cloudflare:workers';
 
 import { databaseFrom } from '@/domain/db/client';
-import { setErrorContext } from '@/lib/core/observability/context';
+import { errorContext } from '@/utils/tracing';
 
 import { CatalogService } from '@/domain/catalog';
 import { PushSubscriptionRepository } from '@/domain/push';
-import { PushNotifier, WebPushSender } from '@/lib/push';
-import { countOf } from '@/lib/intl';
-import type { PushPayload, VapidConfig } from '@/lib/push';
+import { PushNotifier, WebPushSender } from '@/domain/push/web';
+import { countOf } from '@/domain/format';
+import type { PushPayload, VapidConfig } from '@/domain/push/web';
 import type { ScoredMovie } from '@/domain/catalog';
 import type { Database } from '@/domain/db/client';
 import type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
@@ -37,7 +37,7 @@ export class NotifyWorkflow extends WorkflowEntrypoint<
     event: WorkflowEvent<NotifyWorkflowParams>,
     step: WorkflowStep,
   ) {
-    await setErrorContext({
+    await errorContext.set({
       'job.name': 'notify',
       'workflow.instance_id': event.instanceId,
     });

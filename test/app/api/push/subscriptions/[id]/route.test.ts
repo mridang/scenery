@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
-import { subscriptionId } from '@/lib/push/subscription-id';
+import { subscriptionId } from '@/domain/push/web/subscription-id';
 
 const store = new Set<string>();
 // eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it

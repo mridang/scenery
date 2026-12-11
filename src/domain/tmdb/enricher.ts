@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { TmdbClient, TmdbPersonResponse } from '@/lib/tmdb';
+import type { TmdbClient, TmdbPersonResponse } from '@/domain/tmdb/client';
 import type { TmdbRepository } from './repository';
 
 /** The JSON array of TMDB ids stored in `cast_ids` / `director_ids`. */

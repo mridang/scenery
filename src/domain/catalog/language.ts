@@ -1,4 +1,4 @@
-import { languageName } from '@/lib/intl';
+import { languageName } from '@/domain/format';
 
 /**
  * Human-readable name for a language code. `'all'` is the cross-language

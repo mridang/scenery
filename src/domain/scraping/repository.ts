@@ -1,6 +1,6 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 
-import { SOURCE_SLUGS } from '@/lib/sources/types';
+import { SOURCE_SLUGS } from '@/domain/scraping/sources/types';
 import {
   fetchAttempts,
   movies,
@@ -9,7 +9,7 @@ import {
   sources,
 } from '../db/schema';
 import type { Database } from '@/domain/db/client';
-import type { ExtractedRelease } from '@/lib/sources/types';
+import type { ExtractedRelease } from '@/domain/scraping/sources/types';
 
 /**
  * Row shape for a registered source in the `sources` table.

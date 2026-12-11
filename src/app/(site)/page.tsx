@@ -5,7 +5,7 @@ import {
 } from '@/domain/catalog';
 import { database } from '@/domain/db/client';
 
-import { jsonLdText, landingJsonLd } from '@/lib/core/seo';
+import { jsonLdText, landingJsonLd } from '@/domain/seo';
 
 import { SiteFooter } from '@/components/site/site-footer';
 import { SiteHeader } from '@/components/site/site-header';

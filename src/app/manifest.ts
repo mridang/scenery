@@ -6,7 +6,7 @@ import {
   MANIFEST_EXTRAS,
   MANIFEST_NAME,
   THEME_COLOR,
-} from '@/app/_brand';
+} from '@/domain/brand';
 import type { MetadataRoute } from 'next';
 
 /**

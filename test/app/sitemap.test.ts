@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { BRAND_URL, SITEMAP_PAGES } from '@/app/_brand';
+import { BRAND_URL, SITEMAP_PAGES } from '@/domain/brand';
 import sitemap from '@/app/sitemap';
 
 describe('sitemap', () => {

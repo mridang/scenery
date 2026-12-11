@@ -7,10 +7,10 @@
  * `Response: "False"` convention implies, and persists it.
  */
 
-import { OmdbClient } from '@/lib/omdb';
+import { OmdbClient } from '@/domain/omdb/client';
 import { OmdbRepository } from './repository';
-import type { OmdbResponse } from '@/lib/omdb';
-import type { Result } from '@/lib/http';
+import type { OmdbResponse } from '@/domain/omdb/client';
+import type { Result } from '@/domain/http/client';
 
 import type { Database } from '@/domain/db/client';
 import type { OmdbEnrichResult } from './types';

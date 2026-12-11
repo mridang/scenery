@@ -7,7 +7,7 @@ import type {
   FetchResult,
   Source,
   SourceSlug,
-} from '@/lib/sources/types';
+} from '@/domain/scraping/sources/types';
 
 /** The stand-in repository and what the orchestrator did to it. */
 interface FakeRepo {

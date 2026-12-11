@@ -1,13 +1,17 @@
 import { WorkflowEntrypoint } from 'cloudflare:workers';
 
 import { databaseFrom } from '@/domain/db/client';
-import { setErrorContext } from '@/lib/core/observability/context';
+import { errorContext } from '@/utils/tracing';
 
 import { OmdbEnricher } from '@/domain/omdb';
 import { lookupOneTorrent } from '@/domain/torrents';
 import { buildEnricher } from '@/domain/tmdb';
-import { defaultProviders } from '@/lib/torrents';
-import { genericTransport, proxyTransport, withRetry } from '@/lib/transport';
+import { defaultProviders } from '@/domain/torrents/lookup';
+import {
+  genericTransport,
+  proxyTransport,
+  withRetry,
+} from '@/domain/transport';
 import type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
 
 /**
@@ -47,7 +51,7 @@ export class MovieWorkflow extends WorkflowEntrypoint<
     event: WorkflowEvent<MovieWorkflowParams>,
     step: WorkflowStep,
   ) {
-    await setErrorContext({
+    await errorContext.set({
       'job.name': 'movie',
       'workflow.instance_id': event.instanceId,
     });

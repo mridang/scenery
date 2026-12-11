@@ -11,7 +11,7 @@ import {
   ALLOWED_HOSTS,
   ALLOWED_WIDTHS,
   DEFAULT_WIDTH,
-} from '@/lib/cloudflare/images/site';
+} from '@/domain/images/site';
 
 const IMMUTABLE_CACHE_CONTROL =
   /^public, max-age=\d+, s-maxage=\d+, immutable$/u;
@@ -28,7 +28,7 @@ const rules: AccessRules = {
 };
 
 // eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/lib/cloudflare/images/access', () => ({
+jest.unstable_mockModule('@/domain/images/access', () => ({
   authenticate: async () => rules.refusal,
   signatureFor: () => undefined,
   signatureValid: () => rules.signed,

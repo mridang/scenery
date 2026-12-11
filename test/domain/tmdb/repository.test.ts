@@ -2,19 +2,16 @@ import { beforeEach, describe, expect, it } from '@jest/globals';
 import { databaseFrom } from '@/domain/db/client';
 
 import { TmdbRepository } from '@/domain/tmdb/repository';
-import { APP_MIGRATIONS } from '../../lib/core/db/migrations';
-import {
-  queryPlan,
-  recordStatements,
-  sqliteD1,
-} from '../../lib/core/db/sqlite-d1';
+import { APP_MIGRATIONS } from '../../helpers/db/migrations';
+import { sqliteD1 } from '../../helpers/db/sqlite-d1';
+import { queryPlan, recordStatements } from '../../helpers/db/plans';
 import type { DatabaseSync } from 'node:sqlite';
 
 let d1: D1Database;
 let raw: DatabaseSync;
 
 beforeEach(async () => {
-  const built = await sqliteD1(...APP_MIGRATIONS);
+  const built = sqliteD1(...APP_MIGRATIONS);
   d1 = built.d1;
   raw = built.raw;
 });

@@ -1,7 +1,7 @@
 import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
-import { TmdbMovieResponseSchema } from '@/lib/tmdb';
+import { TmdbMovieResponseSchema } from '@/domain/tmdb/client';
 import { movies, tmdbGenres, tmdbMovies, tmdbPeople } from '../db/schema';
 import type { Database } from '@/domain/db/client';
 import type {
@@ -11,7 +11,7 @@ import type {
   TmdbGenre,
   TmdbMovieResponse,
   TmdbPersonResponse,
-} from '@/lib/tmdb';
+} from '@/domain/tmdb/client';
 
 const FOUR_DIGIT_YEAR_PREFIX = /^\d{4}/u;
 

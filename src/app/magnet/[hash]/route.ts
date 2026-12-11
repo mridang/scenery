@@ -1,6 +1,6 @@
-import { bestTrackers, buildMagnet, isValidInfoHash } from '@/lib/magnet';
-import { problems } from '@/lib/core/api';
-import { genericTransport, withRetry } from '@/lib/transport';
+import { bestTrackers, buildMagnet, isValidInfoHash } from '@/domain/magnet';
+import { ApiError } from '@/lib/api';
+import { genericTransport, withRetry } from '@/domain/transport';
 import type { NextRequest } from 'next/server';
 
 export const dynamic = 'force-dynamic';
@@ -20,7 +20,9 @@ export async function GET(
 ): Promise<Response> {
   const { hash } = await ctx.params;
   if (!isValidInfoHash(hash)) {
-    return problems.badRequest('The info hash must be 40 hex characters.');
+    return ApiError.badRequest(
+      'The info hash must be 40 hex characters.',
+    ).toResponse();
   }
   const name = request.nextUrl.searchParams.get('dn');
   const trackers = await bestTrackers(withRetry(genericTransport()));

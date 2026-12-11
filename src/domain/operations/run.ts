@@ -8,26 +8,27 @@
  * (snake_case, as the API shows it).
  */
 
-import { buildSources } from '@/lib/sources';
+import { buildSources } from '@/domain/scraping/sources';
 import {
   ApibayProvider,
   TorrentioProvider,
   defaultProviders,
-} from '@/lib/torrents';
+} from '@/domain/torrents/lookup';
 import {
   browserTransport,
   genericTransport,
   proxyTransport,
   withRetry,
-} from '@/lib/transport';
-import { errorMessage, logInfo } from '@/utils/logging';
+} from '@/domain/transport';
+import { errorMessage } from '@/utils/log';
+import { logInfo } from '@/utils/log/log';
 import { OmdbEnricher } from '../omdb';
 import { ScrapeOrchestrator, ScrapingRepository } from '../scraping';
 import { buildEnricher } from '../tmdb';
 import { runTorrentLookups } from '../torrents';
-import type { TorrentProvider } from '@/lib/torrents';
+import type { TorrentProvider } from '@/domain/torrents/lookup';
 import type { Database } from '@/domain/db/client';
-import type { TorrentProviderName } from '@/lib/torrents/types';
+import type { TorrentProviderName } from '@/domain/torrents/lookup/types';
 import type { OperationRequest, PipelineRunParameters } from './types';
 
 /** What an operation needs from the Worker. */

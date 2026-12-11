@@ -6,7 +6,7 @@
  * keeps page weight tight: the smallest size that still looks crisp at the
  * slot wins.
  */
-import { imageSrc } from '@/lib/cloudflare/images';
+import { imageSrc } from '@/domain/images';
 
 /** TMDB size token → integer pixel width the proxy understands. */
 const POSTER_WIDTHS = {

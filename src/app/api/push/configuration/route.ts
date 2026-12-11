@@ -1,4 +1,4 @@
-import { getEnv } from '@/lib/core/runtime';
+import { runtime } from '@/lib/cloudflare';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
  * it just identifies our app to the push service — so it may be cached.
  */
 export function GET(): Response {
-  const env = getEnv();
+  const env = runtime.env();
   return Response.json(
     { vapid_public_key: env.VAPID_PUBLIC_KEY },
     { headers: { 'Cache-Control': 'public, max-age=3600' } },

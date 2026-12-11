@@ -3,7 +3,7 @@ import {
   formatGigabytes,
   formatPercent,
   formatSize,
-} from '@/lib/intl';
+} from '@/domain/format';
 
 import { posterUrl } from '../_lib/tmdb-image';
 import { scoreColor } from '../_lib/movie-style';

@@ -9,9 +9,9 @@
 import { z } from 'zod';
 
 import { OPERATION_TYPES } from '@/domain/db/enums';
-import { SOURCE_SLUGS } from '@/lib/sources/types';
-import { TORRENT_PROVIDERS } from '@/lib/torrents/types';
-import { isObject } from '@/lib/core/api';
+import { SOURCE_SLUGS } from '@/domain/scraping/sources/types';
+import { TORRENT_PROVIDERS } from '@/domain/torrents/lookup/types';
+import { isObject } from '@/domain/json';
 import {
   DEFAULT_OMDB_LIMIT,
   MAX_BACKFILL_PAGES,
