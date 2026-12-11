@@ -8,7 +8,10 @@ import {
 } from '@jest/globals';
 
 import { APP_MIGRATIONS } from '../../../helpers/db/migrations';
-import { installCloudflareContext, sqliteD1 } from '../../../helpers/db/sqlite-d1';
+import {
+  installCloudflareContext,
+  sqliteD1,
+} from '../../../helpers/db/sqlite-d1';
 import type { DatabaseSync } from 'node:sqlite';
 
 import type { OperationRequest } from '@/domain/operations/types';
@@ -30,7 +33,7 @@ const install = async (env: Record<string, unknown> = {}) => {
   restore();
   const made = sqliteD1(...APP_MIGRATIONS);
   raw = made.raw;
-  // eslint-disable-next-line require-atomic-updates -- the test's setup runs one step at a time, so nothing else assigns it meanwhile
+
   restore = installCloudflareContext(made.d1, env);
 };
 

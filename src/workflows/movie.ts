@@ -7,7 +7,11 @@ import { OmdbEnricher } from '@/domain/omdb';
 import { lookupOneTorrent } from '@/domain/torrents';
 import { buildEnricher } from '@/domain/tmdb';
 import { defaultProviders } from '@/domain/torrents/lookup';
-import { genericTransport, proxyTransport, withRetry } from '@/domain/transport';
+import {
+  genericTransport,
+  proxyTransport,
+  withRetry,
+} from '@/domain/transport';
 import type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
 
 /**

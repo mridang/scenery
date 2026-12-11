@@ -788,7 +788,7 @@ describe.each(subjects)('$key', ({ key, valid, invalid }) => {
     it('is open where no secret is set, as the spec says', async () => {
       restore();
       const made = sqliteD1(...APP_MIGRATIONS);
-      // eslint-disable-next-line require-atomic-updates -- the test's setup runs one step at a time, so nothing else assigns it meanwhile
+
       restore = installCloudflareContext(made.d1, {});
       const call = await valid();
       const res = await send({

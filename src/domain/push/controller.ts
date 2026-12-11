@@ -9,11 +9,14 @@
 
 import { Api, ApiError } from '@/lib/api';
 import { appOrigins } from '@/lib/cloudflare';
-import type { Parsed } from '@/lib/endpoint';
 import { database } from '@/domain/db/client';
 import { isObject } from '@/domain/json';
-import { isSubscriptionId, subscriptionId } from '@/domain/push/web/subscription-id';
+import {
+  isSubscriptionId,
+  subscriptionId,
+} from '@/domain/push/web/subscription-id';
 import { PushSubscriptionRepository } from './repository';
+import type { Parsed } from '@/lib/endpoint';
 
 /** A browser `PushSubscription` that has been checked. */
 interface CheckedSubscription {
@@ -65,7 +68,11 @@ export const subscriptionsCollection = new Api<undefined>({
     notObject: 'The body must be a push subscription object.',
     invalid: 'The subscription is not valid.',
   },
-  handle: async ({ input: subscription }: { readonly input: CheckedSubscription }) => {
+  handle: async ({
+    input: subscription,
+  }: {
+    readonly input: CheckedSubscription;
+  }) => {
     const repo = new PushSubscriptionRepository(database());
     const existed = await repo.has(subscription.endpoint);
     await repo.upsert(subscription, new Date().toISOString());

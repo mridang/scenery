@@ -6,7 +6,11 @@ import { errorContext } from '@/utils/tracing';
 import { ScrapeOrchestrator, ScrapingRepository } from '@/domain/scraping';
 import { buildSources } from '@/domain/scraping/sources';
 import { buildEnricher } from '@/domain/tmdb';
-import { browserTransport, genericTransport, withRetry } from '@/domain/transport';
+import {
+  browserTransport,
+  genericTransport,
+  withRetry,
+} from '@/domain/transport';
 import type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
 
 /**

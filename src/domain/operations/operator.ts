@@ -8,9 +8,9 @@
 
 import { ApiError } from '@/lib/api';
 import { runtime } from '@/lib/cloudflare';
-import type { Auth } from '@/lib/endpoint';
 import { logError } from '@/utils/log';
 import { errorContext } from '@/utils/tracing';
+import type { Auth } from '@/lib/endpoint';
 
 /** The caller of an operator endpoint: the operator, the only kind of caller there is. */
 export interface Operator {

@@ -1,6 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { detectHdr, detectQuality, detectRemux } from '@/domain/torrents/lookup/parsing';
+import {
+  detectHdr,
+  detectQuality,
+  detectRemux,
+} from '@/domain/torrents/lookup/parsing';
 
 describe('detectQuality', () => {
   it('detects 2160p, 4K and UHD as 2160p', () => {

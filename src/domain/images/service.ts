@@ -78,7 +78,9 @@ export function imageCacheKey(width: number, url: string): Request {
 /** A refusal: a problem document that no cache keeps. */
 export function refuse(status: 400 | 403, message: string): Response {
   const refusal =
-    status === 400 ? ApiError.badRequest(message).toResponse() : ApiError.forbidden(message).toResponse();
+    status === 400
+      ? ApiError.badRequest(message).toResponse()
+      : ApiError.forbidden(message).toResponse();
   refusal.headers.set('X-Content-Type-Options', 'nosniff');
   return refusal;
 }

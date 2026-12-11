@@ -20,7 +20,9 @@ export async function GET(
 ): Promise<Response> {
   const { hash } = await ctx.params;
   if (!isValidInfoHash(hash)) {
-    return ApiError.badRequest('The info hash must be 40 hex characters.').toResponse();
+    return ApiError.badRequest(
+      'The info hash must be 40 hex characters.',
+    ).toResponse();
   }
   const name = request.nextUrl.searchParams.get('dn');
   const trackers = await bestTrackers(withRetry(genericTransport()));

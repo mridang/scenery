@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
-import { APP_MIGRATIONS } from '../../../../helpers/db/migrations';
-import { installCloudflareContext, sqliteD1 } from '../../../../helpers/db/sqlite-d1';
 import { GET } from '@/app/api/push/configuration/route';
+import { APP_MIGRATIONS } from '../../../../helpers/db/migrations';
+import {
+  installCloudflareContext,
+  sqliteD1,
+} from '../../../../helpers/db/sqlite-d1';
 
 let restore: () => void;
 
