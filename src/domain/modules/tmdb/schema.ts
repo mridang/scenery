@@ -72,14 +72,12 @@ export const tmdbMovies = sqliteTable(
   (table) => [
     index('tmdb_movies_tmdb_idx').on(table.tmdb_id),
     index('tmdb_movies_status_idx').on(table.status),
-    // Films whose credits are still to be fetched.
     index('tmdb_movies_credits_pending_idx')
       .on(table.status)
       .where(sql`${table.credits_fetched_at} IS NULL`),
     index('tmdb_movies_talent_idx').on(table.talent_score),
     index('tmdb_movies_lang_idx').on(table.original_language),
     index('tmdb_movies_fetched_idx').on(table.fetched_at),
-    // Found movies still missing OMDB ratings (or whose OMDB lookup failed).
     index('tmdb_movies_omdb_pending_idx')
       .on(table.status)
       .where(

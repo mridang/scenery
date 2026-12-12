@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * @packageDocumentation
+ *
+ * The hint that explains how to add the site to the home screen on iOS, where no install prompt exists.
+ */
+
 import { useState, useSyncExternalStore } from 'react';
 import {
   IOS_HINT_TEXT,
@@ -89,8 +95,6 @@ function offerNow(): boolean {
  */
 export function InstallIosHint(): ReactElement | null {
   const offered = useSyncExternalStore(subscribe, offerNow, () => false);
-  // The person has just pressed Hide: go away now, without waiting on storage
-  // (which may not exist) to say so.
   const [hidden, setHidden] = useState(false);
   if (!offered || hidden) {
     return null;

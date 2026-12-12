@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * @packageDocumentation
+ *
+ * A hook that holds back the browser's install prompt until the person asks for it.
+ */
+
 import { useCallback, useEffect, useState } from 'react';
 
 /** Chrome's install prompt event, which TypeScript's DOM types don't include. */
@@ -41,8 +47,6 @@ export function useInstallPrompt(): Readonly<{
       if (!isInstallPromptEvent(promptEvent)) {
         return;
       }
-      // Hold the prompt back until the person asks for it, rather than letting
-      // the browser show its own mini-infobar.
       promptEvent.preventDefault();
       setEvent(promptEvent);
     };

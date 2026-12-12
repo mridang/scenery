@@ -13,33 +13,27 @@
  */
 
 import { runtime } from '@/lib/cloudflare';
+import { OmdbClient } from './adapters/omdb/client';
+import { SourceRegistry } from './adapters/sources/registry';
+import { TmdbClient } from './adapters/tmdb/client';
 import { database, databaseFrom } from './db/client';
 import { MovieRepository, MoviesService } from './modules/movies';
 import { OperationRepository, OperationsService } from './modules/operations';
+import { WebPushSender } from './adapters/webpush/send';
+import { PushService, PushSubscriptionRepository } from './modules/push';
+import { SourcesRepository, SourcesService } from './modules/sources';
 import {
-  PushNotifier,
-  PushService,
-  PushSubscriptionRepository,
-  WebPushSender,
-} from './modules/push';
-import {
-  SourcesRepository,
-  SourcesService,
-  SourceRegistry,
-} from './modules/sources';
-import {
+  OmdbRepository,
   OmdbService,
-  TmdbClient,
   TmdbRepository,
   TmdbService,
 } from './modules/tmdb';
 import {
-  TorrentRepository,
-  TorrentsService,
   ApibayProvider,
-  TorrentioProvider,
   DefaultProviders,
-} from './modules/torrents';
+  TorrentioProvider,
+} from './adapters/torrents';
+import { TorrentRepository, TorrentsService } from './modules/torrents';
 import {
   browserTransport,
   genericTransport,
@@ -107,10 +101,13 @@ export function servicesFor(env: CloudflareEnv, db: Database): Services {
       );
     },
     get omdb() {
-      return new OmdbService(db, {
-        apiKey: env.OMDB_API_KEY,
-        transport: withRetry(genericTransport()),
-      });
+      return new OmdbService(
+        new OmdbClient(
+          { apiKey: env.OMDB_API_KEY },
+          withRetry(genericTransport()),
+        ),
+        new OmdbRepository(db),
+      );
     },
     get torrents() {
       return new TorrentsService(new TorrentRepository(db));
@@ -122,10 +119,7 @@ export function servicesFor(env: CloudflareEnv, db: Database): Services {
           withRetry(genericTransport()),
         ),
       forOperator: (names) => {
-        // apibay needs the ScrapingAnt proxy (it blocks Worker egress IPs).
-        // Torrentio is happy with a direct fetch from the Worker, which keeps
-        // the common-case torrent lookup off the ScrapingAnt 1-concurrent
-        // free-tier budget entirely. The retry wrap absorbs a transient 409.
+        // apibay blocks Worker egress IPs, so it goes through ScrapingAnt.
         const proxied = withRetry(proxyTransport(env.SCRAPINGANT_API_KEY), {
           attempts: 6,
           baseDelayMs: 2000,
@@ -142,17 +136,13 @@ export function servicesFor(env: CloudflareEnv, db: Database): Services {
       },
     },
     get push() {
-      const repository = new PushSubscriptionRepository(db);
       return new PushService(
-        repository,
-        new PushNotifier(
-          new WebPushSender({
-            publicKey: env.VAPID_PUBLIC_KEY,
-            privateKey: env.VAPID_PRIVATE_KEY,
-            subject: env.VAPID_SUBJECT,
-          }),
-          repository,
-        ),
+        new PushSubscriptionRepository(db),
+        new WebPushSender({
+          publicKey: env.VAPID_PUBLIC_KEY,
+          privateKey: env.VAPID_PRIVATE_KEY,
+          subject: env.VAPID_SUBJECT,
+        }),
       );
     },
     get operations() {

@@ -1,17 +1,26 @@
+/**
+ * @packageDocumentation
+ *
+ * Database access for the tmdb module: {@link TmdbRepository} owns the genre,
+ * film and people rows, and {@link OmdbRepository} reads and writes the OMDb
+ * rating columns that live on the same `tmdb_movies` rows.
+ */
+
 import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
-import { TmdbMovieResponseSchema } from './client';
+import { TmdbMovieResponseSchema } from './model';
 import { tmdbGenres, tmdbMovies, tmdbPeople } from './schema';
 import type { Database } from '@/lib/cloudflare';
 import type {
+  OmdbEnrichResult,
   TmdbCastEntry,
   TmdbCrewEntry,
   TmdbFindMovie,
   TmdbGenre,
   TmdbMovieResponse,
   TmdbPersonResponse,
-} from './client';
+} from './model';
 
 const FOUR_DIGIT_YEAR_PREFIX = /^\d{4}/u;
 
@@ -435,6 +444,63 @@ export class TmdbRepository {
     await this.db
       .update(tmdbMovies)
       .set({ talent_score: score })
+      .where(eq(tmdbMovies.imdb_id, imdbId));
+  }
+}
+
+/**
+ * Reads and writes the OMDb columns on `tmdb_movies`. They sit on the TMDB row
+ * so the catalog view picks the ratings up without a join.
+ */
+export class OmdbRepository {
+  public constructor(private readonly db: Database) {}
+
+  /**
+   * Lists the films that still need an OMDb lookup: TMDB found them (so the
+   * IMDb id is real) and `omdb_status` is empty or `error`, since an errored
+   * row is worth retrying.
+   * @param limit - The most ids to return.
+   */
+  public async pending(limit: number): Promise<readonly string[]> {
+    const rows = await this.db
+      .select({ imdb_id: tmdbMovies.imdb_id })
+      .from(tmdbMovies)
+      .where(
+        and(
+          eq(tmdbMovies.status, 'found'),
+          // The literal (not a bound value) lets SQLite match the partial index tmdb_movies_omdb_pending_idx.
+          or(
+            isNull(tmdbMovies.omdb_status),
+            sql`${tmdbMovies.omdb_status} = 'error'`,
+          ),
+        ),
+      )
+      .limit(limit);
+    return rows.map((row) => row.imdb_id);
+  }
+
+  /**
+   * Stores one enrichment outcome on the film's row, overwriting any earlier one.
+   * @param imdbId - The film's IMDb id.
+   * @param result - The outcome, with null ratings when OMDb had none.
+   * @param nowIso - The fetch time as an ISO string.
+   */
+  public async persist(
+    imdbId: string,
+    result: OmdbEnrichResult,
+    nowIso: string,
+  ): Promise<void> {
+    await this.db
+      .update(tmdbMovies)
+      .set({
+        omdb_status: result.status,
+        omdb_fetched_at: nowIso,
+        omdb_raw: result.raw,
+        imdb_rating: result.ratings?.imdb_rating ?? null,
+        imdb_votes: result.ratings?.imdb_votes ?? null,
+        metacritic_score: result.ratings?.metacritic_score ?? null,
+        rt_score: result.ratings?.rt_score ?? null,
+      })
       .where(eq(tmdbMovies.imdb_id, imdbId));
   }
 }

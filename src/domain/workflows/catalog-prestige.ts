@@ -1,3 +1,9 @@
+/**
+ * @packageDocumentation
+ *
+ * The list of prestige studios the catalog scoring rewards, shared by the SQL scoring query and the badges the view shows.
+ */
+
 import { z } from 'zod';
 
 /** The display name of each prestige studio, by TMDB production-company id. */

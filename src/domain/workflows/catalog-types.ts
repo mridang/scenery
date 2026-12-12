@@ -1,3 +1,9 @@
+/**
+ * @packageDocumentation
+ *
+ * The shapes the catalog workflows share: the wide movie row, the page and view options, and the plan-view storage budget.
+ */
+
 import type { TmdbStatus } from '@/domain/modules/tmdb';
 import type { LookupStatus, Quality } from '@/domain/modules/torrents';
 

@@ -2,13 +2,13 @@ import { describe, expect, it } from '@jest/globals';
 
 import { TmdbService } from '@/domain/modules/tmdb';
 import type { Result } from '@/domain/http/client';
-import type { TmdbClient } from '@/domain/modules/tmdb/client/client';
-import type { TmdbRepository } from '@/domain/modules/tmdb';
 import type {
+  TmdbApi,
+  TmdbRepository,
   TmdbFindResponse,
   TmdbMovieResponse,
   TmdbPersonResponse,
-} from '@/domain/modules/tmdb/client';
+} from '@/domain/modules/tmdb';
 
 const TMDB_GENRES_ERROR = /tmdb genres/u;
 
@@ -69,9 +69,9 @@ const fail = (error: string, raw = ''): Result<never> => ({
 });
 
 /** A fake client returning whatever the test stubs each method to. */
-function fakeClient(stubs: Partial<TmdbClient>): TmdbClient {
+function fakeClient(stubs: Partial<TmdbApi>): TmdbApi {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the client is a class with private state, so stubs of the few methods each test calls cannot be proven to be one
-  return stubs as unknown as TmdbClient;
+  return stubs as unknown as TmdbApi;
 }
 
 describe('TmdbService.enrichMovie', () => {

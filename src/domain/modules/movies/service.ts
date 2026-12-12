@@ -6,11 +6,15 @@
  */
 
 import type { ReleaseInput } from './model';
-import type { MovieRepository } from './repository';
+import type { MoviesStore } from './ports';
 
-/** What the rest of the app can ask of the movies module. @public */
+/**
+ * The movies module's entry point for the rest of the app. It exists so
+ * callers record releases without knowing how films are stored.
+ * @public
+ */
 export class MoviesService {
-  public constructor(private readonly repository: MovieRepository) {}
+  public constructor(private readonly repository: MoviesStore) {}
 
   /**
    * Record one release post, creating or touching its film.

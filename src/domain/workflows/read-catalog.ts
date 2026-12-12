@@ -117,9 +117,6 @@ export class ReadCatalog {
       cast: castNames(scoredRow.top_cast),
       score: scoredRow.score,
       tier: scoredRow.tier,
-      // The SQL running total (in the requested sort order) — used by the
-      // page's plan view and the feed's ?budgetGb= disk gate alike, so
-      // the cumulative sum never has to be re-done in JS.
       cumBytes: scoredRow.cum_size_bytes ?? 0,
       fits: isPlan ? scoredRow.fits === 1 : true,
     }));
@@ -128,9 +125,6 @@ export class ReadCatalog {
       return { movies };
     }
 
-    // Tally the SQL-computed fits flags. The cumulative total is
-    // monotonic, so the fitting rows form a prefix and bytesFits ends as
-    // the running total of the last row that fit.
     const plan: PlanSummary = movies.reduce<PlanSummary>(
       (summary, movie) =>
         movie.fits

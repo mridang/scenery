@@ -1,3 +1,9 @@
+/**
+ * @packageDocumentation
+ *
+ * The frame around every ordinary page: skip link, header, main area and footer.
+ */
+
 import { SkipLink } from './skip-link';
 import type { ReactElement, ReactNode } from 'react';
 

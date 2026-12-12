@@ -105,7 +105,6 @@ async function scaledCopy(
       .output({ format: SCALED_TYPE, quality: SCALED_QUALITY });
     return output.response().arrayBuffer();
   });
-  // Only keep the result if it is really smaller than the original.
   return scaled && scaled.byteLength > 0 && scaled.byteLength < bytes.byteLength
     ? scaled
     : undefined;
@@ -172,7 +171,7 @@ export async function fetchImage(
     timeoutMs: FETCH_TIMEOUT_MS,
     accept: ACCEPT_IMAGES,
     acceptsType: isRasterImage,
-    // Cloudflare-only: keep the original at the edge, ignored elsewhere.
+    // Cloudflare-only option; ignored elsewhere.
     edgeCache: { cacheEverything: true, cacheTtl: ORIGINAL_KEEP_SECONDS },
     userAgent: deps.userAgent,
     fetcher: deps.fetcher,

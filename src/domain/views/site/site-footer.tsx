@@ -1,3 +1,9 @@
+/**
+ * @packageDocumentation
+ *
+ * The site footer shown on every page inside the shell.
+ */
+
 import Link from 'next/link';
 
 import { BRAND_NAME } from '@/domain/brand';

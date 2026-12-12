@@ -1,3 +1,9 @@
+/**
+ * @packageDocumentation
+ *
+ * The keyboard-only link that jumps past the header to the main content.
+ */
+
 import type { ReactElement } from 'react';
 
 /**

@@ -1,3 +1,9 @@
+/**
+ * @packageDocumentation
+ *
+ * A standalone page layout for screens that sit outside the site shell, such as not-found and error pages.
+ */
+
 import Link from 'next/link';
 
 import { BRAND_NAME } from '@/domain/brand';

@@ -1,3 +1,10 @@
+/**
+ * @packageDocumentation
+ *
+ * The torrents module's database access: the stored torrents of a film and the
+ * record of its latest lookup.
+ */
+
 import { count, sql } from 'drizzle-orm';
 
 import { torrentLookups, torrents } from './schema';
@@ -8,11 +15,26 @@ import type {
   TorrentProviderName,
 } from './model';
 
-/** All DB writes for torrent lookups and per-torrent rows. @public */
+/**
+ * Reads and writes the `torrents` and `torrent_lookups` tables, so no other
+ * code needs to know their columns.
+ * @public
+ */
 export class TorrentRepository {
+  /** @param db - The database the module's tables live in. */
   public constructor(private readonly db: Database) {}
 
-  async persist(imdbId: string, resolved: ResolvedLookup): Promise<void> {
+  /**
+   * Store the answer of a lookup: every torrent it found (updating the ones
+   * already known) and the lookup record itself. Torrents are written one at
+   * a time, in order.
+   * @param imdbId - The film the answer is for.
+   * @param resolved - The chosen answer from the provider chain.
+   */
+  public async persist(
+    imdbId: string,
+    resolved: ResolvedLookup,
+  ): Promise<void> {
     const now = new Date().toISOString();
     const { provider, result } = resolved;
     if (result.status === 'success') {
@@ -52,6 +74,14 @@ export class TorrentRepository {
     await this.upsertLookup(imdbId, provider, result, now);
   }
 
+  /**
+   * Record that a film was looked up: creates the record, or replaces the
+   * previous outcome and adds one to the attempt count.
+   * @param imdbId - The film the lookup was for.
+   * @param provider - The provider whose answer was kept.
+   * @param result - The answer that was kept.
+   * @param now - The time of the lookup, as an ISO string.
+   */
   public async upsertLookup(
     imdbId: string,
     provider: TorrentProviderName,
@@ -84,7 +114,8 @@ export class TorrentRepository {
       });
   }
 
-  async totalStored(): Promise<number> {
+  /** @returns How many torrents are stored across all films. */
+  public async totalStored(): Promise<number> {
     const rows = await this.db.select({ n: count() }).from(torrents);
     return rows[0]?.n ?? 0;
   }

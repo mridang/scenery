@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import { NextRequest } from 'next/server';
-import { TrackerList } from '@/domain/modules/torrents/magnet';
+import { TrackerList } from '@/domain/adapters/torrents';
 
 // The endpoint reaches the network via the transport layer; stub the
 // whole transport module so new TrackerList().bestTrackers() reads a controlled body

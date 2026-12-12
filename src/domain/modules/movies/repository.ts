@@ -9,16 +9,20 @@ import { eq, sql } from 'drizzle-orm';
 
 import { movies, releases } from './schema';
 import type { ReleaseInput } from './model';
+import type { MoviesStore } from './ports';
 import type { Database } from '@/lib/cloudflare';
 
 /**
- * Reads and writes the `movies` and `releases` tables.
+ * Reads and writes the `movies` and `releases` tables over D1.
  * @public
  */
-export class MovieRepository {
+export class MovieRepository implements MoviesStore {
   public constructor(private readonly db: Database) {}
 
-  /** Upsert one release together with its parent movie row. */
+  /**
+   * Writes the film, the release and the film's refreshed newest post time in
+   * one batch, so a film never shows a stale newest time.
+   */
   public async upsertRelease(
     sourceId: number,
     release: ReleaseInput,
@@ -75,9 +79,7 @@ export class MovieRepository {
         },
       });
 
-    // Keep movies.newest_posted_at in step in the same batch. Recomputed from
-    // the movie's own releases (a handful, through releases_imdb_idx) rather
-    // than only raised, because a re-scrape can move posted_at back.
+    // Recomputed, not only raised: a re-scrape can move posted_at back.
     const refreshNewest = this.db
       .update(movies)
       .set({

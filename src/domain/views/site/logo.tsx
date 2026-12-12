@@ -1,3 +1,9 @@
+/**
+ * @packageDocumentation
+ *
+ * The brand mark and wordmark, drawn as inline SVG so they follow the page's colours.
+ */
+
 import { BRAND_NAME } from '@/domain/brand';
 import { cn } from '@/lib/ui';
 import type { ReactElement } from 'react';

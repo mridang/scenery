@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * @packageDocumentation
+ *
+ * Registers the site's service worker in the browser once the page has loaded.
+ */
+
 import { useEffect } from 'react';
 
 import { BACKGROUND_COLOR, BRAND_NAME, THEME_COLOR } from '@/domain/brand';

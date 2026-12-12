@@ -1,3 +1,9 @@
+/**
+ * @packageDocumentation
+ *
+ * The site header: brand strip, wordmark and navigation.
+ */
+
 import { Popover } from '@/lib/ui';
 import { timeAgo } from './time-ago';
 import { InstallButton } from './install-button';

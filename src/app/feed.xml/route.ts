@@ -1,6 +1,6 @@
 import { services } from '@/domain/services';
 import { ReadCatalog, ViewOptionsParser } from '@/domain/workflows';
-import { TrackerList } from '@/domain/modules/torrents';
+import { TrackerList } from '@/domain/adapters/torrents';
 import { genericTransport, withRetry } from '@/domain/transport';
 
 import { buildFeed } from './_lib/rss';

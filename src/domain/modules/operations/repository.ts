@@ -10,15 +10,13 @@ import { eq } from 'drizzle-orm';
 import { operations } from './schema';
 import type { Database } from '@/lib/cloudflare';
 import type { OperationStatus, OperationType } from './model';
+import type { OperationRow, OperationsStore } from './ports';
 
-/** A stored operation. */
-export type OperationRow = typeof operations.$inferSelect;
-
-/** Insert, finish and read operations over the `operations` table. */
-export class OperationRepository {
+/** Inserts, finishes and reads operation rows in the `operations` table. */
+export class OperationRepository implements OperationsStore {
   public constructor(private readonly db: Database) {}
 
-  /** Record that an operation of `type` has started. */
+  /** Inserts the row for an operation that has started, as `running`. */
   public async start(row: {
     readonly id: string;
     readonly type: OperationType;
@@ -35,7 +33,7 @@ export class OperationRepository {
     await write;
   }
 
-  /** Record how an operation ended. */
+  /** Stores the end status, result and finish time of an operation. */
   public async finish(
     id: string,
     status: Exclude<OperationStatus, 'running'>,
@@ -48,7 +46,7 @@ export class OperationRepository {
       .where(eq(operations.id, id));
   }
 
-  /** The operation with this id, or undefined. */
+  /** The operation with this id, or `undefined` when none was logged. */
   public async get(id: string): Promise<OperationRow | undefined> {
     const [row] = await this.db
       .select()

@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * @packageDocumentation
+ *
+ * The buttons on the maintenance page that trigger operator actions and show their outcome.
+ */
+
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 

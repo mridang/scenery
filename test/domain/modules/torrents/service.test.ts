@@ -1,11 +1,23 @@
+/**
+ * @packageDocumentation
+ *
+ * Tests for TorrentsService against a real database and fake providers.
+ */
+
 import { beforeEach, describe, expect, it } from '@jest/globals';
 
 import { databaseFrom } from '@/domain/db/client';
 import { TorrentRepository, TorrentsService } from '@/domain/modules/torrents';
 import { APP_MIGRATIONS } from '../../../helpers/db/migrations';
 import { sqliteD1 } from '../../../helpers/db/sqlite-d1';
-import type { LookupResult, TorrentProvider } from '@/domain/modules/torrents';
+import type {
+  LookupResult,
+  TorrentProvider,
+  TorrentProviderName,
+} from '@/domain/modules/torrents';
 import type { DatabaseSync } from 'node:sqlite';
+
+const AT_LEAST_ONE_ERROR = /at least one/u;
 
 let raw: DatabaseSync;
 let torrents: TorrentsService;
@@ -92,5 +104,116 @@ describe('TorrentsService.lookupMany', () => {
     });
 
     expect(summary).toMatchObject({ scanned: 1, empty: 1, exhausted: false });
+  });
+});
+
+function fakeProvider(
+  name: TorrentProviderName,
+  result: LookupResult,
+): TorrentProvider {
+  return { name, search: async () => result };
+}
+
+const RESOLVE_SUCCESS: LookupResult = {
+  status: 'success',
+  torrents: [
+    {
+      infoHash: 'deadbeef',
+      title: 'x',
+      rawTitle: 'x',
+      source: 'x',
+      seeders: 1,
+      sizeBytes: 1,
+      quality: null,
+      isHdr: false,
+      isRemux: false,
+    },
+  ],
+  rawResponse: '{}',
+};
+const RESOLVE_EMPTY: LookupResult = {
+  status: 'empty',
+  torrents: [],
+  rawResponse: '{}',
+};
+const RESOLVE_ERROR: LookupResult = {
+  status: 'error',
+  torrents: [],
+  rawResponse: '',
+  error: 'boom',
+};
+
+describe('TorrentsService.resolve', () => {
+  it("first provider's success wins", async () => {
+    const r = await torrents.resolve('tt0001', [
+      fakeProvider('apibay', RESOLVE_SUCCESS),
+      fakeProvider('torrentio', RESOLVE_EMPTY),
+    ]);
+    expect(r.provider).toBe('apibay');
+    expect(r.result.status).toBe('success');
+  });
+
+  it('falls through to a later provider on empty', async () => {
+    const r = await torrents.resolve('tt0001', [
+      fakeProvider('apibay', RESOLVE_EMPTY),
+      fakeProvider('torrentio', RESOLVE_SUCCESS),
+    ]);
+    expect(r.provider).toBe('torrentio');
+    expect(r.result.status).toBe('success');
+  });
+
+  it('falls through to a later provider on error', async () => {
+    const r = await torrents.resolve('tt0001', [
+      fakeProvider('apibay', RESOLVE_ERROR),
+      fakeProvider('torrentio', RESOLVE_SUCCESS),
+    ]);
+    expect(r.provider).toBe('torrentio');
+    expect(r.result.status).toBe('success');
+  });
+
+  it("returns first 'empty' when nobody succeeds but somebody is empty", async () => {
+    const r = await torrents.resolve('tt0001', [
+      fakeProvider('apibay', RESOLVE_ERROR),
+      fakeProvider('torrentio', RESOLVE_EMPTY),
+    ]);
+    expect(r.provider).toBe('torrentio');
+    expect(r.result.status).toBe('empty');
+  });
+
+  it('records every attempt in the attempt log', async () => {
+    const r = await torrents.resolve('tt0001', [
+      fakeProvider('apibay', RESOLVE_ERROR),
+      fakeProvider('torrentio', RESOLVE_EMPTY),
+      fakeProvider('apibay', RESOLVE_SUCCESS),
+    ]);
+    expect(r.attempted.map((a) => a.provider)).toEqual([
+      'apibay',
+      'torrentio',
+      'apibay',
+    ]);
+  });
+
+  it('treats thrown errors as a failure attempt and continues', async () => {
+    const throwing: TorrentProvider = {
+      name: 'apibay',
+      search: async () => {
+        throw new Error('network');
+      },
+    };
+    const r = await torrents.resolve('tt0001', [
+      throwing,
+      fakeProvider('torrentio', RESOLVE_SUCCESS),
+    ]);
+    expect(r.provider).toBe('torrentio');
+    expect(r.attempted[0]).toMatchObject({
+      provider: 'apibay',
+      status: 'error',
+    });
+  });
+
+  it('rejects an empty provider list', async () => {
+    await expect(torrents.resolve('tt0001', [])).rejects.toThrow(
+      AT_LEAST_ONE_ERROR,
+    );
   });
 });

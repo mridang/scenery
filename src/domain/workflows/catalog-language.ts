@@ -1,3 +1,9 @@
+/**
+ * @packageDocumentation
+ *
+ * Turns a catalog language code into the label people see in the language filter.
+ */
+
 import { languageName } from '@/domain/format';
 
 export class CatalogLanguage {

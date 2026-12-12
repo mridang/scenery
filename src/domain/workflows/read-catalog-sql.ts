@@ -71,21 +71,18 @@ export class CatalogQueries {
   ): Promise<ScoredRow[]> {
     const langClause =
       lang === 'all' ? sql`` : sql`WHERE t.original_language = ${lang}`;
-    // Integer constants, inlined as raw SQL text (never user input).
     const M = sql.raw(String(VOTE_PRIOR));
     const halfLife = sql.raw(String(RECENCY_HALF_LIFE_DAYS));
     const maxPts = sql.raw(String(RECENCY_MAX_PTS));
     const budget = sql.raw(String(BUDGET_BYTES));
     const prestigeIds = sql.raw(PRESTIGE_IDS.join(', '));
 
-    // True when the movie lists at least one recognised prestige studio.
     const hasPrestige = sql`
       (b.production_companies IS NOT NULL AND EXISTS (
             SELECT 1 FROM json_each(b.production_companies) je
              WHERE CAST(json_extract(je.value, '$.id') AS INTEGER) IN (${prestigeIds})))
     `;
 
-    // Bayesian-weighted rating (no confidence factor); NULL when unrated.
     const weighted = sql`
       (CASE
               WHEN b.vote_average IS NULL OR b.vote_count IS NULL THEN NULL
@@ -94,7 +91,6 @@ export class CatalogQueries {
             END)
     `;
 
-    // The composite score — a verbatim port of the old ScoringEngine.
     const scoreExpr = sql`
       (CASE
               WHEN b.tmdb_status != 'found' OR b.tmdb_status IS NULL THEN 0.0
@@ -115,7 +111,6 @@ export class CatalogQueries {
             END)
     `;
 
-    // Download-priority tier — a verbatim port of ScoringEngine.tier.
     const tierExpr = sql`
       (CASE
               WHEN b.tmdb_status != 'found' OR b.tmdb_status IS NULL THEN '?'
@@ -130,7 +125,6 @@ export class CatalogQueries {
             END)
     `;
 
-    // The matched prestige-studio ids, for the UI to map back to labels.
     const prestigeIdsExpr = sql`
       (CASE WHEN b.production_companies IS NULL THEN NULL ELSE (
               SELECT json_group_array(DISTINCT CAST(json_extract(je.value, '$.id') AS INTEGER))
@@ -138,12 +132,10 @@ export class CatalogQueries {
                WHERE CAST(json_extract(je.value, '$.id') AS INTEGER) IN (${prestigeIds})) END)
     `;
 
-    // Selection strategy: recent-first (default) or highest score first.
     const orderExpr: SQL =
       sort === 'score'
         ? sql`score DESC`
         : sql`first_posted_at DESC, first_post_id DESC`;
-    // Plan view budgets disk space, so only sized rows participate.
     const planWhere = view === 'plan' ? sql`WHERE best_size_bytes > 0` : sql``;
 
     return this.db.all<ScoredRow>(sql`

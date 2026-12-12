@@ -1,3 +1,9 @@
+/**
+ * @packageDocumentation
+ *
+ * Reads and writes the sources, page snapshots and fetch attempts.
+ */
+
 import { and, desc, eq } from 'drizzle-orm';
 
 import { SOURCE_SLUGS } from './model';
@@ -20,8 +26,7 @@ export class SourcesRepository {
    * @returns The row, or null if the slug is unknown.
    */
   public async findSource(slug: string): Promise<SourceRow | null> {
-    // `slug` is arbitrary input (e.g. a ?source= query param); an unknown
-    // slug matches no source, so it is answered without a query.
+    // `slug` can be arbitrary query-string input, so an unknown one is answered without a query.
     const known = SOURCE_SLUGS.find((candidate) => candidate === slug);
     if (known === undefined) {
       return null;
@@ -44,8 +49,7 @@ export class SourcesRepository {
     sourceId: number,
     pageNumber: number,
   ): Promise<number> {
-    // The newest attempt is the last entry of the (source, page, attempt)
-    // index, so this reads one row however many attempts the page has.
+    // The newest attempt is the last entry of the (source, page, attempt) index, so one row is read.
     const row = await this.db
       .select({ n: fetchAttempts.attempt_number })
       .from(fetchAttempts)

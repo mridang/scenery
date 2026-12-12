@@ -1,3 +1,9 @@
+/**
+ * @packageDocumentation
+ *
+ * Tests for the movies service.
+ */
+
 import { beforeEach, describe, expect, it } from '@jest/globals';
 
 import { databaseFrom } from '@/domain/db/client';

@@ -8,15 +8,13 @@
 
 import { eq, isNull } from 'drizzle-orm';
 
-import { SubscriptionIds } from './web/subscription-id';
+import { SubscriptionIds } from './model';
 import { pushSubscriptions } from './schema';
 import type { Database } from '@/lib/cloudflare';
-import type {
-  PushSubscriptionRecord,
-  PushSubscriptionStore,
-} from './web/types';
+import type { PushSubscriptionRecord } from './model';
+import type { PushSubscriptionStore } from './ports';
 
-/** D1-backed {@link PushSubscriptionStore}: operations over `push_subscriptions`. @public */
+/** The D1 implementation of {@link PushSubscriptionStore}: every read and write of `push_subscriptions` goes through here. */
 export class PushSubscriptionRepository implements PushSubscriptionStore {
   public constructor(private readonly db: Database) {}
 

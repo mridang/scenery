@@ -1,3 +1,9 @@
+/**
+ * @packageDocumentation
+ *
+ * Scrapes one listing page of a source and records the attempt.
+ */
+
 import type { ScrapedPage } from './model';
 import type { Source } from './ports';
 import type { SourcesRepository } from './repository';

@@ -1,3 +1,9 @@
+/**
+ * @packageDocumentation
+ *
+ * Tests for the push subscription repository against a real D1.
+ */
+
 import { beforeEach, describe, expect, it } from '@jest/globals';
 import { databaseFrom } from '@/domain/db/client';
 

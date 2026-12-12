@@ -43,9 +43,10 @@ const moduleBoundary = (own) => [
       '@/domain/services',
       '@/domain/db',
       '@/domain/db/**',
+      ...reach('adapters'),
     ],
     message:
-      'A module never imports a workflow, a view, the composition root or the combined schema.',
+      'A module never imports an adapter, a workflow, a view, the composition root or the combined schema.',
   },
   noApp,
 ];
@@ -199,7 +200,7 @@ export default [
     ignores: ['src/domain/worker-extras.ts'],
     files: [
       'src/domain/*.ts',
-      'src/domain/{db,http,images,transport,views}/**/*.{ts,tsx}',
+      'src/domain/{adapters,db,http,images,transport,views}/**/*.{ts,tsx}',
     ],
     rules: {
       'no-restricted-imports': ['error', { patterns: [noApp] }],

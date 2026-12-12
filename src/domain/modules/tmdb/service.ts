@@ -1,40 +1,42 @@
+/**
+ * @packageDocumentation
+ *
+ * The tmdb module's two services. {@link TmdbService} turns TMDB lookups into
+ * stored film, genre and people rows; {@link OmdbService} does the same for
+ * OMDb ratings. Both are split into small units of work so a workflow step or
+ * queue consumer can run exactly as much as its subrequest budget allows.
+ */
+
 import { z } from 'zod';
 
-import type { TmdbClient, TmdbPersonResponse } from './client';
-import type { TmdbRepository } from './repository';
+import { OmdbOutcome, Prestige } from './model';
+import type { EnrichVerdict } from './model';
+import type { OmdbRepository, TmdbRepository } from './repository';
+import type { OmdbApi, TmdbApi } from './ports';
 
-/** The JSON array of TMDB ids stored in `cast_ids` / `director_ids`. */
+/** The JSON array of TMDB ids stored in `cast_ids` and `director_ids`. */
 const ID_LIST = z.array(z.number());
 
-/** How much a person's credits weigh, and how many there are. */
-interface PrestigeScore {
-  readonly prestige: number;
-  readonly totalCredits: number;
-}
-
 /**
- * TMDB enrichment, exposed as granular units of work — one unit per
- * public method — so a caller (a Workflow step, a queue consumer, or a
- * bounded synchronous loop) can run exactly as much as fits its own
- * subrequest budget and checkpoint between units:
+ * TMDB enrichment, exposed as granular units of work, one per public method,
+ * so a caller can run as much as fits its own subrequest budget and
+ * checkpoint between units.
  *
- *   - {@link ensureGenres} populates the genre dictionary,
- *   - {@link enrichMovie} resolves one movie (/find then /movie credits),
- *   - {@link enrichPerson} fetches one person's prestige,
- *   - {@link backfillFromRawCredits} fills columns from cached responses,
- *   - {@link recomputeTalentScoresPublic} rescores every movie (pure DB).
- *
- * Every method is idempotent: re-running after a partial failure simply
- * picks up whatever is still pending.
- * @public
+ * Every method is idempotent: re-running after a partial failure picks up
+ * whatever is still pending. Fetch failures are recorded against the row, not
+ * thrown, except for the genre dictionary which has no row to record on.
  */
 export class TmdbService {
   public constructor(
-    private readonly client: TmdbClient,
+    private readonly client: TmdbApi,
     private readonly repo: TmdbRepository,
   ) {}
 
-  /** Public hook so callers can refresh the genre table directly. */
+  /**
+   * Replaces the genre table with TMDB's current dictionary.
+   * @returns How many genres were written.
+   * @throws When TMDB cannot be reached or answers with something unusable.
+   */
   public async refreshGenres(): Promise<number> {
     const result = await this.client.getMovieGenres();
     if (!result.ok) {
@@ -47,7 +49,7 @@ export class TmdbService {
     return result.value.length;
   }
 
-  /** Populate the genre dictionary if empty. Idempotent. @public */
+  /** Fills the genre dictionary when it is empty and does nothing otherwise, so every run can call it first. */
   public async ensureGenres(): Promise<void> {
     if ((await this.repo.countGenres()) === 0) {
       await this.refreshGenres();
@@ -55,14 +57,13 @@ export class TmdbService {
   }
 
   /**
-   * Fully enrich ONE movie: /find then /movie credits. At most two TMDB
-   * subrequests — safely under any per-invocation cap.
-   * @returns A short verdict for the step result.
-   * @public
+   * Enriches one film: a `/find` by IMDb id, then the film's credits. That is
+   * at most two TMDB subrequests, well under any per-invocation cap.
+   * @param imdbId - The film's IMDb id.
+   * @returns How it ended; the row is written either way, so a caller only
+   * needs the verdict for its step result.
    */
-  public async enrichMovie(
-    imdbId: string,
-  ): Promise<'found' | 'not_found' | 'error'> {
+  public async enrichMovie(imdbId: string): Promise<EnrichVerdict> {
     const now = new Date().toISOString();
     const find = await this.client.findByImdb(imdbId);
     if (!find.ok) {
@@ -93,15 +94,19 @@ export class TmdbService {
     return 'found';
   }
 
-  /** Re-parse cached /movie responses into later-added columns. @public */
+  /**
+   * Re-parses the stored `/movie` responses into columns added after they were
+   * fetched, so a new column never needs a re-fetch from TMDB.
+   * @returns How many rows were updated.
+   */
   public async backfillFromRawCredits(): Promise<number> {
     return this.repo.backfillFromRawCredits();
   }
 
   /**
-   * Person ids referenced by the catalog that we haven't fetched yet (or
-   * whose prestige score is missing). Each is one unit of work.
-   * @public
+   * Lists the people the catalog references that have not been fetched yet, or
+   * whose prestige score is missing. Each id is one unit of work.
+   * @param limit - The most ids to return.
    */
   public async listPendingPeopleIds(limit: number): Promise<number[]> {
     const wanted = await this.repo.collectReferencedPeople();
@@ -115,17 +120,17 @@ export class TmdbService {
   }
 
   /**
-   * Fetch ONE person's filmography and store their prestige score. One
-   * TMDB subrequest.
-   * @returns true on success, false on fetch error.
-   * @public
+   * Fetches one person's filmography and stores their prestige score. Costs
+   * one TMDB subrequest.
+   * @param personId - TMDB's person id.
+   * @returns True when stored, false when the fetch failed (nothing is written).
    */
   public async enrichPerson(personId: number): Promise<boolean> {
     const result = await this.client.getPersonWithCredits(personId);
     if (!result.ok) {
       return false;
     }
-    const { prestige, totalCredits } = this.computePrestige(result.value);
+    const { prestige, totalCredits } = Prestige.of(result.value);
     await this.repo.upsertPerson(
       result.value,
       personId,
@@ -138,12 +143,11 @@ export class TmdbService {
   }
 
   /**
-   * Enrich the cast + director of ONE movie that we haven't fetched yet.
-   * Bounded by the movie's ~6 referenced ids (deduped against people we
-   * already have), so a single call is a handful of TMDB subrequests at
-   * most.
-   * @returns how many people were newly fetched.
-   * @public
+   * Fetches the cast and directors of one film that are not stored yet. The
+   * film references about six ids, deduplicated against people already held,
+   * so one call costs a handful of subrequests at most.
+   * @param imdbId - The film's IMDb id.
+   * @returns How many people were newly stored.
    */
   public async enrichPeopleForMovie(imdbId: string): Promise<number> {
     const referenced = await this.repo.peopleIdsForMovie(imdbId);
@@ -152,7 +156,6 @@ export class TmdbService {
     }
     const have = await this.repo.knownPeopleIds();
     const todo = referenced.filter((id) => !have.has(id));
-    // Sequential, immutable accumulation of the success count.
     return todo.reduce<Promise<number>>(
       async (accP, id) =>
         (await accP) + ((await this.enrichPerson(id)) ? 1 : 0),
@@ -160,27 +163,12 @@ export class TmdbService {
     );
   }
 
-  /** Recompute talent_score for every movie. Pure DB, no subrequests. @public */
+  /**
+   * Rescores every film as the best prestige among its cast and directors.
+   * Pure database work, no TMDB subrequests.
+   * @returns How many films were rescored.
+   */
   public async recomputeTalentScoresPublic(): Promise<number> {
-    return this.recomputeTalentScores();
-  }
-
-  private computePrestige(person: TmdbPersonResponse): PrestigeScore {
-    const cast = person.movie_credits?.cast ?? [];
-    const crew = (person.movie_credits?.crew ?? []).filter(
-      (credit) => credit.job === 'Director',
-    );
-    const totalVotes = [...cast, ...crew].reduce(
-      (sum, credit) => sum + (credit.vote_count ?? 0),
-      0,
-    );
-    return {
-      prestige: Math.log10(totalVotes + 1),
-      totalCredits: cast.length + crew.length,
-    };
-  }
-
-  private async recomputeTalentScores(): Promise<number> {
     const inputs = await this.repo.movieTalentInputs();
     const prestige = await this.repo.peoplePrestigeMap();
 
@@ -202,5 +190,56 @@ export class TmdbService {
       await this.repo.updateTalentScore(row.imdb_id, maxScore);
     }
     return inputs.length;
+  }
+}
+
+/** The outcome of an OMDb sweep: how many films were tried and how each ended. */
+export interface OmdbSweepResult {
+  readonly scanned: number;
+  readonly found: number;
+  readonly notFound: number;
+  readonly errored: number;
+}
+
+/**
+ * Fills in OMDb ratings on `tmdb_movies` rows that lack them. It runs one film
+ * at a time: OMDb's free tier allows far more requests than the scrape needs,
+ * but the upstream is slow, so parallelism would only spend subrequest budget.
+ */
+export class OmdbService {
+  public constructor(
+    private readonly client: OmdbApi,
+    private readonly repo: OmdbRepository,
+  ) {}
+
+  /**
+   * Looks up and stores the ratings for one film.
+   * @param imdbId - The film's IMDb id.
+   * @returns The status that was stored.
+   */
+  public async enrichOne(imdbId: string): Promise<EnrichVerdict> {
+    const result = OmdbOutcome.from(await this.client.fetchByImdb(imdbId));
+    await this.repo.persist(imdbId, result, new Date().toISOString());
+    return result.status;
+  }
+
+  /**
+   * Enriches up to `limit` films that are still waiting for ratings. The
+   * one-shot backfill endpoint uses it with a large limit, and the per-film
+   * workflow path with `limit: 1`.
+   * @param limit - The most films to try.
+   */
+  public async sweepPending(limit: number): Promise<OmdbSweepResult> {
+    const pending = await this.repo.pending(limit);
+    const statuses = await pending.reduce<Promise<readonly EnrichVerdict[]>>(
+      async (done, imdbId) => [...(await done), await this.enrichOne(imdbId)],
+      Promise.resolve([]),
+    );
+    const count = (wanted: string): number =>
+      statuses.filter((status) => status === wanted).length;
+    const found = count('found');
+    const notFound = count('not_found');
+    const errored = statuses.length - found - notFound;
+    return { scanned: pending.length, found, notFound, errored };
   }
 }

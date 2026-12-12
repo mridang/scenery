@@ -1,5 +1,11 @@
 'use client';
 
+/**
+ * @packageDocumentation
+ *
+ * The button that offers to install the site as an app where the browser supports it.
+ */
+
 import { InstallIosHint } from './install-ios-hint';
 import { useInstallPrompt } from './use-install-prompt';
 import type { ReactElement } from 'react';

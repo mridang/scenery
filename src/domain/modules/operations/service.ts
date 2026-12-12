@@ -6,13 +6,17 @@
  */
 
 import type { OperationStatus, OperationType } from './model';
-import type { OperationRepository, OperationRow } from './repository';
+import type { OperationRow, OperationsStore } from './ports';
 
-/** The operator's log of runs. @public */
+/**
+ * Lets the app log an operator run when it starts, record how it ended, and
+ * read it back by id.
+ * @public
+ */
 export class OperationsService {
-  public constructor(private readonly repository: OperationRepository) {}
+  public constructor(private readonly repository: OperationsStore) {}
 
-  /** Log an operation as running. */
+  /** Logs an operation as running; call once, before the work begins. */
   public async start(row: {
     readonly id: string;
     readonly type: OperationType;
@@ -22,7 +26,7 @@ export class OperationsService {
     await this.repository.start(row);
   }
 
-  /** Log how an operation ended, with its result. */
+  /** Logs how an operation ended, with its result; call once per run. */
   public async finish(
     id: string,
     status: Exclude<OperationStatus, 'running'>,
@@ -32,7 +36,7 @@ export class OperationsService {
     await this.repository.finish(id, status, result, finishedAt);
   }
 
-  /** The operation with this id, if it exists. */
+  /** The logged operation with this id, or `undefined` if none exists. */
   public async get(id: string): Promise<OperationRow | undefined> {
     return this.repository.get(id);
   }

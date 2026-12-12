@@ -1,3 +1,9 @@
+/**
+ * @packageDocumentation
+ *
+ * Turns the untrusted query string of the catalog page into checked view options, falling back to defaults for anything unrecognised.
+ */
+
 import type { PageViewOptions, ViewOptions } from './catalog-types';
 
 /** Recognised `?sort=` values for the SQL layer. */

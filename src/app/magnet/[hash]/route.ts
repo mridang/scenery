@@ -1,4 +1,5 @@
-import { TrackerList, Magnets } from '@/domain/modules/torrents';
+import { TrackerList } from '@/domain/adapters/torrents';
+import { Magnets } from '@/domain/modules/torrents';
 import { ApiError } from '@/lib/api';
 import { genericTransport, withRetry } from '@/domain/transport';
 import type { NextRequest } from 'next/server';
