@@ -13,10 +13,12 @@
  *   6. Prepend the RFC 8188 header (salt, rs, idlen, keyid=server pubkey).
  *
  * Output is a single binary blob ready to POST as the body with
- * `Content-Encoding: aes128gcm`.
+ * `Content-Encoding: aes128gcm`. The HKDF and JWK primitives live in
+ * {@link KeyDerivation}.
  */
 
 import { Base64Url } from './encode';
+import { KeyDerivation } from './key-derivation';
 
 /** What {@link PayloadEncryptor.encryptPayload} produces: the bytes to POST and the salt and key that went into them. */
 export interface EncryptedPayload {
@@ -65,7 +67,7 @@ export class PayloadEncryptor {
       'jwk',
       serverKeyPair.publicKey,
     );
-    const serverPub = jwkToUncompressedPoint(serverPubJwk);
+    const serverPub = KeyDerivation.jwkToUncompressedPoint(serverPubJwk);
 
     const subPubKey = await crypto.subtle.importKey(
       'raw',
@@ -87,11 +89,16 @@ export class PayloadEncryptor {
       subPubBytes,
       serverPub,
     );
-    const prkKey = await hkdf(subAuth, sharedSecret, authInfo, 32);
+    const prkKey = await KeyDerivation.hkdf(
+      subAuth,
+      sharedSecret,
+      authInfo,
+      32,
+    );
 
     const salt =
       opts.saltOverride ?? crypto.getRandomValues(new Uint8Array(16));
-    const cek = await hkdf(
+    const cek = await KeyDerivation.hkdf(
       salt,
       prkKey,
       new Base64Url().concatBytes(
@@ -100,7 +107,7 @@ export class PayloadEncryptor {
       ),
       16,
     );
-    const nonce = await hkdf(
+    const nonce = await KeyDerivation.hkdf(
       salt,
       prkKey,
       new Base64Url().concatBytes(
@@ -142,62 +149,4 @@ export class PayloadEncryptor {
       salt,
     };
   }
-}
-
-/** Translate a P-256 JWK public key into the 65-byte uncompressed point form. */
-function jwkToUncompressedPoint(jwk: JsonWebKey): Uint8Array {
-  if (jwk.x === undefined || jwk.y === undefined) {
-    throw new Error('JWK is missing x/y coordinates');
-  }
-  return new Base64Url().concatBytes(
-    new Uint8Array([0x04]),
-    new Base64Url().b64uDecode(jwk.x),
-    new Base64Url().b64uDecode(jwk.y),
-  );
-}
-
-/**
- * HKDF (RFC 5869) helper: single Expand step on top of an HMAC-SHA-256
- * Extract. Web Crypto's native `HKDF` requires a CryptoKey and doesn't
- * expose the intermediate PRK we need to thread between RFC 8291's two
- * HKDF chains, so we implement it directly on top of `crypto.subtle.sign`.
- */
-async function hkdf(
-  salt: Uint8Array,
-  ikm: Uint8Array,
-  info: Uint8Array,
-  length: number,
-): Promise<Uint8Array> {
-  const prk = await hmacSha256(salt, ikm);
-  return hkdfExpand(prk, info, length);
-}
-
-/** HMAC-SHA-256 of `data` under `key`: the building block of both HKDF steps. */
-async function hmacSha256(
-  key: Uint8Array,
-  data: Uint8Array,
-): Promise<Uint8Array> {
-  const cryptoKey = await crypto.subtle.importKey(
-    'raw',
-    new Base64Url().bs(key),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  );
-  return new Uint8Array(
-    await crypto.subtle.sign('HMAC', cryptoKey, new Base64Url().bs(data)),
-  );
-}
-
-/** HKDF-Expand for outputs of at most 32 bytes, so a single HMAC block (T(1)) is enough. */
-async function hkdfExpand(
-  prk: Uint8Array,
-  info: Uint8Array,
-  length: number,
-): Promise<Uint8Array> {
-  const block = await hmacSha256(
-    prk,
-    new Base64Url().concatBytes(info, new Uint8Array([0x01])),
-  );
-  return block.slice(0, length);
 }

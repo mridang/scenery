@@ -8,7 +8,10 @@
  */
 
 import { fetchCapped } from '@/domain/http/safe-fetch';
-import type { FetchFailure, SafeFetcher } from '@/domain/http/safe-fetch';
+import type {
+  FetchFailure,
+  SafeFetcher,
+} from '@/domain/http/capped-fetch-types';
 
 /** The most a picture may weigh before we refuse it. */
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;

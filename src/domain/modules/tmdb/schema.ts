@@ -1,10 +1,9 @@
 /**
  * @packageDocumentation
  *
- * The tables the tmdb module owns: TMDB's genre list, what TMDB and OMDb know
- * about each film, and the people credited on them. `tmdb_movies.imdb_id` is
- * the film's IMDb id; the migration declares the key to the movies table, this
- * file does not import the other module.
+ * The table the tmdb module owns: what TMDB and OMDb know about each film.
+ * `tmdb_movies.imdb_id` is the film's IMDb id; the migration declares the key
+ * to the movies table, this file does not import the other module.
  */
 
 import { sql } from 'drizzle-orm';
@@ -17,12 +16,6 @@ import {
 } from 'drizzle-orm/sqlite-core';
 
 import { TMDB_STATUSES } from './model';
-
-/** TMDB's genre list: id to name. */
-export const tmdbGenres = sqliteTable('tmdb_genres', {
-  id: integer('id').primaryKey(),
-  name: text('name').notNull(),
-});
 
 /**
  * What TMDB (and then OMDB) knows about a film, one row per film keyed by its
@@ -84,21 +77,4 @@ export const tmdbMovies = sqliteTable(
         sql`${table.omdb_status} IS NULL OR ${table.omdb_status} = 'error'`,
       ),
   ],
-);
-
-/** A person (director or cast member) looked up on TMDB, with a prestige score. */
-export const tmdbPeople = sqliteTable(
-  'tmdb_people',
-  {
-    id: integer('id').primaryKey(),
-    name: text('name'),
-    popularity: real('popularity'),
-    known_for_department: text('known_for_department'),
-    fetched_at: text('fetched_at').notNull(),
-    raw_response: text('raw_response'),
-    prestige_score: real('prestige_score'),
-    total_credits: integer('total_credits'),
-    raw_credits: text('raw_credits'),
-  },
-  (table) => [index('tmdb_people_prestige_idx').on(table.prestige_score)],
 );

@@ -1,37 +1,29 @@
 /**
  * @packageDocumentation
  *
- * What the tmdb module needs from the outside world: a TMDB client and an OMDb
- * client. The services depend on these interfaces; the classes under
- * `@/domain/adapters/tmdb` and `@/domain/adapters/omdb` implement them and the
- * composition root wires them in.
+ * What the tmdb module needs from the outside world: TMDB's film endpoints and
+ * the people's prestige scores. `TmdbClient` in `@/domain/adapters/tmdb`
+ * implements the first and the composition root satisfies the second from the
+ * people module.
  */
 
 import type { Result } from '@/domain/http/client';
-import type {
-  OmdbResponse,
-  TmdbFindResponse,
-  TmdbGenre,
-  TmdbMovieResponse,
-  TmdbPersonResponse,
-} from './model';
+import type { TmdbFindResponse, TmdbMovieResponse } from './model';
 
 /** The TMDB calls {@link TmdbService} makes. Every call reports failure as a `Result`, never by throwing. */
 export interface TmdbApi {
-  /** Fetches the whole movie-genre dictionary. */
-  getMovieGenres: () => Promise<Result<TmdbGenre[]>>;
   /** Looks a film up by its IMDb id. */
   findByImdb: (imdbId: string) => Promise<Result<TmdbFindResponse>>;
   /** Fetches one film with its credits appended. */
   getMovieWithCredits: (tmdbId: number) => Promise<Result<TmdbMovieResponse>>;
-  /** Fetches one person with their filmography appended. */
-  getPersonWithCredits: (
-    personId: number,
-  ) => Promise<Result<TmdbPersonResponse>>;
 }
 
-/** The OMDb call {@link OmdbService} makes. Failure comes back as a `Result`, never as a throw. */
-export interface OmdbApi {
-  /** Fetches the ratings for one IMDb id. */
-  fetchByImdb: (imdbId: string) => Promise<Result<OmdbResponse>>;
+/**
+ * How much each person is worth when ranking films. The people live in
+ * another module, so the tmdb module asks for the scores instead of reading
+ * that module's table.
+ */
+export interface PrestigeSource {
+  /** Maps a TMDB person id to their score; people without a score are absent. */
+  prestigeById: () => Promise<Map<number, number>>;
 }

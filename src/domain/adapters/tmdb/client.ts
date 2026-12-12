@@ -7,19 +7,19 @@
  */
 
 import { JsonClient } from '@/domain/http/client';
+import { TmdbGenresResponseSchema } from '@/domain/modules/genres';
+import { TmdbPersonResponseSchema } from '@/domain/modules/people';
 import {
   TmdbFindResponseSchema,
-  TmdbGenresResponseSchema,
   TmdbMovieResponseSchema,
-  TmdbPersonResponseSchema,
 } from '@/domain/modules/tmdb';
 import type { Result } from '@/domain/http/client';
+import type { GenreSource, TmdbGenre } from '@/domain/modules/genres';
+import type { PersonSource, TmdbPersonResponse } from '@/domain/modules/people';
 import type {
   TmdbApi,
   TmdbFindResponse,
-  TmdbGenre,
   TmdbMovieResponse,
-  TmdbPersonResponse,
 } from '@/domain/modules/tmdb';
 
 /** How to reach TMDB: the key and, for tests, a different API root. */
@@ -36,7 +36,7 @@ const ACCEPT_JSON: RequestInit = { headers: { Accept: 'application/json' } };
  * Calls TMDB and returns typed results. Every failure, network or schema, comes
  * back as a `Result` so a caller can record it instead of catching.
  */
-export class TmdbClient implements TmdbApi {
+export class TmdbClient implements TmdbApi, GenreSource, PersonSource {
   private readonly http: JsonClient;
   private readonly apiKey: string;
 

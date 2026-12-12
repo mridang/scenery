@@ -4,7 +4,17 @@ import mridangPlugin from '@mridang/eslint-defaults';
 import drizzle from 'eslint-plugin-drizzle';
 
 /** The domain's modules: each is a folder under `src/domain/modules`. */
-const MODULES = ['movies', 'operations', 'push', 'sources', 'tmdb', 'torrents'];
+const MODULES = [
+  'genres',
+  'movies',
+  'omdb',
+  'operations',
+  'people',
+  'push',
+  'sources',
+  'tmdb',
+  'torrents',
+];
 
 /** A group that bans an import by every path a file could reach it with. */
 const reach = (name, depth = 4) => [

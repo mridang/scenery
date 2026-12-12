@@ -5,7 +5,7 @@
  * picture, otherwise by fetching it (see `proxy.ts`), keeping a copy at the
  * edge, and sending it on. The cache, the Images binding, the "run this later"
  * hook and the app's access rules (`access.ts`) are passed in, so a test can
- * use small fakes.
+ * use small fakes. The shape of each answer lives in `responses.ts`.
  *
  * A picture is fully determined by its address and width, so the browser may
  * keep it for a month without asking again and the edge keeps its copy for a
@@ -14,16 +14,23 @@
  * rest of the API, that nobody caches.
  */
 
-import { ApiError } from '@/lib/api';
-import { isPublicWebUrl } from '@/domain/http/safe-fetch';
+import { isPublicWebUrl } from '@/domain/http/public-url';
 import { SITE_NAME, SITE_URL } from '@/domain/site';
 import { DEFAULT_WIDTH } from '@/domain/images/site';
 import { isAllowedHost, snapWidth } from './address';
 import { fetchImage } from './proxy';
-import type { SafeFetcher } from '@/domain/http/safe-fetch';
+import {
+  etagOf,
+  imageCacheKey,
+  pictureFrom,
+  refuse,
+  respond,
+  storedCopy,
+  unavailable,
+} from './responses';
+import type { Picture } from './responses';
+import type { SafeFetcher } from '@/domain/http/capped-fetch-types';
 import type { ImagesLike } from './proxy';
-
-const START_W_SLASH = /^W\//u;
 
 /** The two cache operations the service uses. */
 export type ImageCache = Pick<Cache, 'match' | 'put'>;
@@ -59,116 +66,8 @@ export interface ImageServiceDeps {
   readonly background: (work: Promise<unknown>) => void;
 }
 
-/** How long a browser keeps a picture without asking again, in seconds (30 days). */
-export const BROWSER_SECONDS = 30 * 24 * 60 * 60;
-
-/** How long the edge keeps its copy, in seconds (7 days). */
-export const EDGE_SECONDS = 7 * 24 * 60 * 60;
-
 /** The longest address the proxy accepts. */
 const MAX_URL_LENGTH = 2048;
-
-/** The key a picture is kept under. It leaves out cookies, so everyone shares one copy. */
-export function imageCacheKey(width: number, url: string): Request {
-  return new Request(
-    `https://images.invalid/${width}/${encodeURIComponent(url)}`,
-  );
-}
-
-/** A refusal: a problem document that no cache keeps. */
-export function refuse(status: 400 | 403, message: string): Response {
-  const refusal =
-    status === 400
-      ? ApiError.badRequest(message).toResponse()
-      : ApiError.forbidden(message).toResponse();
-  refusal.headers.set('X-Content-Type-Options', 'nosniff');
-  return refusal;
-}
-
-/**
- * What a page gets for a picture the other site cannot give us (gone, refusing,
- * not a picture, too large): nothing, with a status that is not an error, so
- * the page shows its own fallback without the browser logging a failed request.
- * Kept for an hour so a dead picture is not asked for again on every page.
- */
-export function unavailable(): Response {
-  return new Response(null, {
-    status: 204,
-    headers: {
-      'Cache-Control': 'public, max-age=3600',
-      'X-Content-Type-Options': 'nosniff',
-    },
-  });
-}
-
-/** A picture's bytes and what is known about them. */
-interface Picture {
-  readonly bytes: ArrayBuffer;
-  readonly type: string;
-  /** The validator of the bytes, quoted. */
-  readonly etag: string;
-}
-
-/** The headers every picture we send carries. */
-export function imageHeaders(type: string, etag: string): Headers {
-  return new Headers({
-    'Content-Type': type,
-    ETag: etag,
-    'Cache-Control': `public, max-age=${BROWSER_SECONDS}, s-maxage=${EDGE_SECONDS}, immutable`,
-    'Content-Disposition': 'inline',
-    'Content-Security-Policy': "default-src 'none'; sandbox",
-    'X-Content-Type-Options': 'nosniff',
-    'Cross-Origin-Resource-Policy': 'same-site',
-  });
-}
-
-/** The first 16 bytes of the SHA-256 of `bytes` as a quoted entity tag. */
-async function etagOf(bytes: ArrayBuffer): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  const hex = [...new Uint8Array(digest)]
-    .slice(0, 16)
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('');
-  return `"${hex}"`;
-}
-
-/** Whether an `If-None-Match` header names `etag` (or everything). */
-function isCurrent(ifNoneMatch: string | null, etag: string): boolean {
-  return (
-    ifNoneMatch
-      ?.split(',')
-      .map((tag) => tag.trim().replace(START_W_SLASH, ''))
-      .some((tag) => tag === '*' || tag === etag) ?? false
-  );
-}
-
-/** The answer to a request: the picture (200), or 304 when the browser's copy is current. */
-function respond(request: Request, picture: Picture): Response {
-  const headers = imageHeaders(picture.type, picture.etag);
-  return isCurrent(request.headers.get('if-none-match'), picture.etag)
-    ? new Response(null, { status: 304, headers })
-    : new Response(picture.bytes, { status: 200, headers });
-}
-
-/** What the edge keeps: the bytes with their type, validator and the edge's own time to live. */
-function storedCopy(picture: Picture): Response {
-  return new Response(picture.bytes, {
-    headers: {
-      'Content-Type': picture.type,
-      ETag: picture.etag,
-      'Cache-Control': `public, max-age=${EDGE_SECONDS}`,
-    },
-  });
-}
-
-/** The picture in a stored copy, or undefined when the copy is not one we made. */
-async function pictureFrom(copy: Response): Promise<Picture | undefined> {
-  const type = copy.headers.get('content-type');
-  const etag = copy.headers.get('etag');
-  return type && etag
-    ? { bytes: await copy.arrayBuffer(), type, etag }
-    : undefined;
-}
 
 /**
  * The response for a request for a picture: `GET /img?url=<address>&w=<width>`

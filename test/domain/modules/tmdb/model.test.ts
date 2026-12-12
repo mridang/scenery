@@ -1,0 +1,49 @@
+import { describe, expect, it } from '@jest/globals';
+
+import { MovieCredits, PersonIds } from '@/domain/modules/tmdb';
+
+describe('MovieCredits.columns', () => {
+  it('derives directors, the five top-billed cast, ids and companies', () => {
+    const columns = MovieCredits.columns({
+      credits: {
+        cast: Array.from({ length: 7 }, (_, index) => ({
+          id: index + 1,
+          name: `Actor ${index + 1}`,
+          character: `Role ${index + 1}`,
+        })),
+        crew: [
+          { id: 100, job: 'Director', name: 'Ann' },
+          { id: 101, job: 'Director', name: 'Bob' },
+          { id: 102, job: 'Producer', name: 'Cy' },
+        ],
+      },
+      production_companies: [{ id: 9, name: 'Studio' }, { name: 'No id' }],
+    });
+
+    expect(columns.director).toBe('Ann, Bob');
+    expect(columns.director_ids).toBe('[100,101]');
+    expect(columns.cast_ids).toBe('[1,2,3,4,5]');
+    expect(JSON.parse(columns.top_cast ?? '[]')).toHaveLength(5);
+    expect(columns.production_companies).toBe('[{"id":9,"name":"Studio"}]');
+  });
+
+  it('gives null columns for a film with no credits', () => {
+    expect(MovieCredits.columns({})).toEqual({
+      director: null,
+      top_cast: null,
+      cast_ids: null,
+      director_ids: null,
+      production_companies: null,
+    });
+  });
+});
+
+describe('PersonIds.parse', () => {
+  it('joins the id lists of every non-null column', () => {
+    expect(PersonIds.parse('[1,2]', null, '[3]')).toEqual([1, 2, 3]);
+  });
+
+  it('skips a column that is not JSON or not an array of numbers', () => {
+    expect(PersonIds.parse('nope', '["a"]', '[4]')).toEqual([4]);
+  });
+});

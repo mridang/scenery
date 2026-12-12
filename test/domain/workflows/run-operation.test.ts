@@ -61,15 +61,19 @@ beforeEach(async () => {
       },
     },
     movies: { recordRelease: async () => undefined },
-    tmdb: {
-      ensureGenres: async () => {
+    genres: {
+      ensure: async () => {
         calls.push('enrich');
       },
+    },
+    tmdb: {
       enrichMovie: async () => 'found',
       backfillFromRawCredits: async () => 0,
-      listPendingPeopleIds: async () => [7],
-      enrichPerson: async () => true,
-      recomputeTalentScoresPublic: async () => 4,
+      recomputeTalentScores: async () => 4,
+    },
+    people: {
+      listPendingIds: async () => [7],
+      enrichOne: async () => true,
     },
     omdb: {
       sweepPending: async (limit) => ({

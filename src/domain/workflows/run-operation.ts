@@ -21,7 +21,10 @@ import type {
   OperationsService,
 } from '@/domain/modules/operations';
 import type { SourcesService } from '@/domain/modules/sources';
-import type { OmdbService, TmdbService } from '@/domain/modules/tmdb';
+import type { GenresService } from '@/domain/modules/genres';
+import type { OmdbService } from '@/domain/modules/omdb';
+import type { PeopleService } from '@/domain/modules/people';
+import type { TmdbService } from '@/domain/modules/tmdb';
 import type {
   TorrentProvider,
   TorrentProviderName,
@@ -45,15 +48,12 @@ export interface OperationDeps {
   readonly operations: Pick<OperationsService, 'start' | 'finish' | 'get'>;
   readonly sources: Pick<SourcesService, 'slugs' | 'scrapePage'>;
   readonly movies: Pick<MoviesService, 'recordRelease'>;
+  readonly genres: Pick<GenresService, 'ensure'>;
   readonly tmdb: Pick<
     TmdbService,
-    | 'ensureGenres'
-    | 'enrichMovie'
-    | 'backfillFromRawCredits'
-    | 'listPendingPeopleIds'
-    | 'enrichPerson'
-    | 'recomputeTalentScoresPublic'
+    'enrichMovie' | 'backfillFromRawCredits' | 'recomputeTalentScores'
   >;
+  readonly people: Pick<PeopleService, 'listPendingIds' | 'enrichOne'>;
   readonly omdb: Pick<OmdbService, 'sweepPending'>;
   readonly torrents: Pick<TorrentsService, 'lookupMany'>;
   readonly torrentProviders: {
@@ -69,27 +69,32 @@ export interface OperationDeps {
  * under the per-invocation subrequest limit, with no runtime budget
  * bookkeeping; the real recurring enrichment is the scheduled EnrichWorkflow.
  */
-async function enrichBatch({ db, tmdb }: OperationDeps): Promise<{
+async function enrichBatch({
+  db,
+  genres,
+  tmdb,
+  people,
+}: OperationDeps): Promise<{
   movies: number;
   people: number;
   talent_scored: number;
 }> {
-  await tmdb.ensureGenres();
+  await genres.ensure();
   const movieIds = await new ReadPendingMovies(db).read(12);
   // eslint-disable-next-line functional/no-loop-statements -- enriched one at a time, in order, to stay within the API's concurrency budget
   for (const imdbId of movieIds) {
     await tmdb.enrichMovie(imdbId);
   }
   await tmdb.backfillFromRawCredits();
-  const peopleIds = await tmdb.listPendingPeopleIds(12);
+  const peopleIds = await people.listPendingIds(12);
   // eslint-disable-next-line functional/no-loop-statements -- enriched one at a time, in order, to stay within the API's concurrency budget
   for (const personId of peopleIds) {
-    await tmdb.enrichPerson(personId);
+    await people.enrichOne(personId);
   }
   return {
     movies: movieIds.length,
     people: peopleIds.length,
-    talent_scored: await tmdb.recomputeTalentScoresPublic(),
+    talent_scored: await tmdb.recomputeTalentScores(),
   };
 }
 

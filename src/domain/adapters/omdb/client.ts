@@ -2,13 +2,13 @@
  * @packageDocumentation
  *
  * The HTTP adapter for the OMDb API: one call per IMDb id. Deciding whether
- * the answer means found, not found or error belongs to the tmdb module.
+ * the answer means found, not found or error belongs to the omdb module.
  */
 
 import { JsonClient } from '@/domain/http/client';
-import { OmdbResponseSchema } from '@/domain/modules/tmdb';
+import { OmdbResponseSchema } from '@/domain/modules/omdb';
 import type { Result } from '@/domain/http/client';
-import type { OmdbApi, OmdbResponse } from '@/domain/modules/tmdb';
+import type { OmdbApi, OmdbResponse } from '@/domain/modules/omdb';
 
 /** How to reach OMDb: the key and, for tests, a different API root. */
 export interface OmdbClientOptions {
