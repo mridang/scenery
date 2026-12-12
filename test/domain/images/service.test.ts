@@ -2,20 +2,18 @@ import { describe, expect, it, jest } from '@jest/globals';
 
 import { snapWidth } from '@/domain/images/address';
 import {
-  BROWSER_SECONDS,
   EDGE_SECONDS,
   imageCacheKey,
   imageHeaders,
-  refuse,
-  serveImage,
-} from '@/domain/images/service';
+} from '@/domain/images/responses';
+import { serveImage } from '@/domain/images/service';
 import {
   ALLOWED_HOSTS,
   ALLOWED_WIDTHS,
   DEFAULT_WIDTH,
 } from '@/domain/images/site';
 import type { ImageAccess, ImageCache } from '@/domain/images/service';
-import type { SafeFetcher } from '@/domain/http/safe-fetch';
+import type { SafeFetcher } from '@/domain/http/capped-fetch-types';
 
 const QUOTED_MD5_ETAG = /^"[0-9a-f]{32}"$/u;
 const USER_AGENT_HEADER = /"scenery\/1\.0 /u;
@@ -60,67 +58,6 @@ function fakeCache(initial?: Response) {
   };
   return { cache, stored };
 }
-
-describe('imageCacheKey', () => {
-  it('depends on the width and the picture, not on who asks', () => {
-    expect(imageCacheKey(640, PHOTO).url).toBe(
-      `https://images.invalid/640/${encodeURIComponent(PHOTO)}`,
-    );
-    expect(imageCacheKey(320, PHOTO).url).not.toBe(
-      imageCacheKey(640, PHOTO).url,
-    );
-  });
-});
-
-describe('imageHeaders', () => {
-  it('lets browsers and shared caches keep a picture for good', () => {
-    const headers = imageHeaders('image/webp', '"abc"');
-    expect(headers.get('cache-control')).toBe(
-      `public, max-age=${BROWSER_SECONDS}, s-maxage=${EDGE_SECONDS}, immutable`,
-    );
-    expect(BROWSER_SECONDS).toBe(2_592_000);
-    expect(EDGE_SECONDS).toBe(604_800);
-  });
-
-  it('seals the picture and names its type and validator', () => {
-    const headers = imageHeaders('image/webp', '"abc"');
-    expect(Object.fromEntries(headers)).toEqual({
-      'cache-control': expect.any(String),
-      'content-disposition': 'inline',
-      'content-security-policy': "default-src 'none'; sandbox",
-      'content-type': 'image/webp',
-      'cross-origin-resource-policy': 'same-site',
-      etag: '"abc"',
-      'x-content-type-options': 'nosniff',
-    });
-  });
-});
-
-describe('refuse', () => {
-  it('is a problem document that nobody keeps', async () => {
-    const response = refuse(403, 'No.');
-    expect(response.status).toBe(403);
-    expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(response.headers.get('content-type')).toBe(
-      'application/problem+json',
-    );
-    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
-    expect(await response.json()).toEqual({
-      type: '/problems/forbidden',
-      title: 'Forbidden',
-      status: 403,
-      detail: 'No.',
-    });
-  });
-
-  it('words a 400 as a bad request', async () => {
-    const response = refuse(400, 'url: nope.');
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({
-      type: '/problems/bad-request',
-    });
-  });
-});
 
 describe('serveImage', () => {
   it('fetches the picture, keeps a copy at the edge in the background, and sends it', async () => {

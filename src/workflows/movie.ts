@@ -48,22 +48,22 @@ export class MovieWorkflow extends WorkflowEntrypoint<
     });
     const { imdbId, slot = 0 } = event.payload;
     const retry = { retries: { limit: 3, delay: '10 seconds' } } as const;
-    const enricher = () => servicesOf(this.env).tmdb;
+    const tmdb = () => servicesOf(this.env).tmdb;
 
     // 1. Enrich the movie itself (/find + /movie credits — ~2 calls).
     const verdict = await step.do('enrich-movie', retry, async () =>
-      enricher().enrichMovie(imdbId),
+      tmdb().enrichMovie(imdbId),
     );
 
     if (verdict === 'found') {
       // 2. Enrich its cast + director (deduped — ~0–6 calls).
       await step.do('enrich-people', retry, async () => ({
-        fetched: await enricher().enrichPeopleForMovie(imdbId),
+        fetched: await servicesOf(this.env).people.enrichForMovie(imdbId),
       }));
       // 3. Recompute talent scores now those people have prestige data.
       //    Pure DB, no subrequests.
       await step.do('talent-scores', async () => ({
-        updated: await enricher().recomputeTalentScoresPublic(),
+        updated: await tmdb().recomputeTalentScores(),
       }));
 
       // 4. Pull OMDB ratings (IMDb / Metacritic / Rotten Tomatoes) for

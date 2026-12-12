@@ -70,7 +70,7 @@ export class ScrapeWorkflow extends WorkflowEntrypoint<
 
     // Seed the genre dictionary once (idempotent, one TMDB call at most).
     await step.do('ensure-genres', retry, async () => {
-      await servicesOf(this.env).tmdb.ensureGenres();
+      await servicesOf(this.env).genres.ensure();
       return { ok: true };
     });
 

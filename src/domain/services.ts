@@ -22,12 +22,10 @@ import { OperationRepository, OperationsService } from './modules/operations';
 import { WebPushSender } from './adapters/webpush/send';
 import { PushService, PushSubscriptionRepository } from './modules/push';
 import { SourcesRepository, SourcesService } from './modules/sources';
-import {
-  OmdbRepository,
-  OmdbService,
-  TmdbRepository,
-  TmdbService,
-} from './modules/tmdb';
+import { GenresRepository, GenresService } from './modules/genres';
+import { OmdbService } from './modules/omdb';
+import { PeopleRepository, PeopleService } from './modules/people';
+import { OmdbRepository, TmdbRepository, TmdbService } from './modules/tmdb';
 import {
   ApibayProvider,
   DefaultProviders,
@@ -60,7 +58,13 @@ export interface Services {
   readonly db: Database;
   readonly sources: SourcesService;
   readonly movies: MoviesService;
+  /** TMDB's genre dictionary. */
+  readonly genres: GenresService;
+  /** The directors and cast credited on the films, with their prestige. */
+  readonly people: PeopleService;
+  /** The films' TMDB data and talent scores. */
   readonly tmdb: TmdbService;
+  /** The films' OMDb ratings. */
   readonly omdb: OmdbService;
   readonly torrents: TorrentsService;
   readonly torrentProviders: TorrentProviders;
@@ -77,6 +81,17 @@ export interface Services {
  * only for what it uses.
  */
 export function servicesFor(env: CloudflareEnv, db: Database): Services {
+  const tmdbClient = (): TmdbClient =>
+    new TmdbClient({ apiKey: env.TMDB_API_KEY }, withRetry(genericTransport()));
+  const people = (): PeopleService =>
+    new PeopleService(tmdbClient(), new PeopleRepository(db), {
+      all: async () => tmdb().referencedPeople(),
+      forMovie: async (imdbId) => tmdb().peopleForMovie(imdbId),
+    });
+  const tmdb = (): TmdbService =>
+    new TmdbService(tmdbClient(), new TmdbRepository(db), {
+      prestigeById: async () => people().prestigeById(),
+    });
   return {
     db,
     get sources() {
@@ -91,22 +106,27 @@ export function servicesFor(env: CloudflareEnv, db: Database): Services {
     get movies() {
       return new MoviesService(new MovieRepository(db));
     },
+    get genres() {
+      return new GenresService(tmdbClient(), new GenresRepository(db));
+    },
+    get people() {
+      return people();
+    },
     get tmdb() {
-      return new TmdbService(
-        new TmdbClient(
-          { apiKey: env.TMDB_API_KEY },
-          withRetry(genericTransport()),
-        ),
-        new TmdbRepository(db),
-      );
+      return tmdb();
     },
     get omdb() {
+      const ratings = new OmdbRepository(db);
       return new OmdbService(
         new OmdbClient(
           { apiKey: env.OMDB_API_KEY },
           withRetry(genericTransport()),
         ),
-        new OmdbRepository(db),
+        {
+          pending: async (limit) => ratings.pending(limit),
+          persist: async (imdbId, result, nowIso) =>
+            ratings.persist(imdbId, result, nowIso),
+        },
       );
     },
     get torrents() {

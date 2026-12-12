@@ -6,13 +6,12 @@
  */
 
 import { PageRequester } from '../request-page';
+import { HtmlScan } from './html-scan';
 import type {
   ExtractedRelease,
   FetchResult,
   Source,
 } from '@/domain/modules/sources';
-
-const ORDINAL_SUFFIX = /(\d)(?:st|nd|rd|th)/u;
 
 const BASE_URL = 'https://www.ddlvalley.me/category/movies/';
 
@@ -23,84 +22,6 @@ const AUTHOR_RE = /<span class="author">\s*<a[^>]*>([^<]+)<\/a>/u;
 const CATEGORY_RE = /rel="category tag"[^>]*>([^<]+)</gu;
 const IMG_RE = /<div class="poster[^"]*">\s*<img[^>]+src="([^"]+)"/u;
 const PLOT_RE = /<div class="plot">([\s\S]*?)<\/div>/u;
-
-/** Where the whitespace run that starts at `from` ends. */
-function skipWhitespace(text: string, from: number): number {
-  const whitespace = Object.assign(/\s*/uy, { lastIndex: from });
-  return from + (whitespace.exec(text)?.[0].length ?? 0);
-}
-
-/** The `href="..."` of an anchor opened at `at`: its value and where it ends. */
-function hrefAfter(
-  text: string,
-  at: number,
-  opening: string,
-): { href: string; end: number } | undefined {
-  if (!text.startsWith(opening, at)) {
-    return undefined;
-  }
-  const spaced = skipWhitespace(text, at + opening.length);
-  if (spaced === at + opening.length || !text.startsWith('href="', spaced)) {
-    return undefined;
-  }
-  const from = spaced + 'href="'.length;
-  const close = text.indexOf('"', from);
-  return close > from
-    ? { href: text.slice(from, close), end: close + 1 }
-    : undefined;
-}
-
-/**
- * The value of a `<prefix> ...word..."` attribute at `at`: after the prefix
- * come spaces, then text up to the next quote, as `prefix\s+([^"]+)"` reads it
- * (when only spaces precede the quote, the last space is the value).
- */
-function quotedValue(
-  text: string,
-  at: number,
-  prefix: string,
-): { value: string; end: number } | undefined {
-  const from = at + prefix.length;
-  const word = skipWhitespace(text, from);
-  if (word === from) {
-    return undefined;
-  }
-  const close = text.indexOf('"', word);
-  if (close > word) {
-    return { value: text.slice(word, close), end: close + 1 };
-  }
-  return close === word && word - from >= 2
-    ? { value: text.slice(word - 1, word), end: word + 1 }
-    : undefined;
-}
-
-/**
- * Every `prefix` inside the tag that starts at `from` (before its first `>`),
- * last one first, as `[^>]*prefix` tries them.
- */
-function prefixesInTag(
-  text: string,
-  from: number,
-  prefix: string,
-): readonly number[] {
-  const gt = text.indexOf('>', from);
-  const last = gt === -1 ? text.length - 1 : gt - 1;
-  return Array.from(
-    { length: Math.max(0, last - from + 1) },
-    (_, offset) => last - offset,
-  ).filter((at) => text.startsWith(prefix, at));
-}
-
-/** The first valid `prefix ...word"` attribute in the tag that starts at `from`. */
-function titleInTag(
-  text: string,
-  from: number,
-  prefix: string,
-): { value: string; end: number } | undefined {
-  return prefixesInTag(text, from, prefix)
-    .map((found) => quotedValue(text, found, prefix))
-    .find((title) => title !== undefined);
-}
 
 /**
  * Finds the download link of a ddlvalley post without a backtracking regex, so
@@ -118,9 +39,9 @@ export class DdlvalleyLinks {
     return chunk
       .matchAll(/<a/gu)
       .map(({ index: at }): [string, string] | undefined => {
-        const link = hrefAfter(chunk, at, '<a');
+        const link = HtmlScan.hrefAfter(chunk, at, '<a');
         const title = link
-          ? titleInTag(chunk, link.end, 'title="Download')
+          ? HtmlScan.titleInTag(chunk, link.end, 'title="Download')
           : undefined;
         return link && title ? [link.href, title.value] : undefined;
       })
@@ -128,33 +49,21 @@ export class DdlvalleyLinks {
   }
 }
 
-/** Removes every `<...>` run; same result as `replaceAll(/<[^>]+>/g, '')`, in linear time. */
-function stripTags(html: string): string {
-  const open = html.indexOf('<');
-  const close = open === -1 ? -1 : html.indexOf('>', open + 1);
-  if (close === -1) {
-    return html;
-  }
-  return close === open + 1
-    ? html.slice(0, open + 1) + stripTags(html.slice(open + 1))
-    : html.slice(0, open) + stripTags(html.slice(close + 1));
-}
-
-/** Turns ddlvalley's display date into an ISO string, or `undefined` when it does not parse. */
+/**
+ * Turns ddlvalley's display date into an ISO string, or `undefined` when it does
+ * not parse. The observed format is "Jun 7th, 2026" with no time of day.
+ */
 function parseDdlvalleyDate(raw: string | undefined): string | undefined {
   if (raw === undefined) {
     return undefined;
   }
-  // Format observed: "Jun 7th, 2026" (no time of day).
-  const cleaned = raw.replace(ORDINAL_SUFFIX, '$1').trim();
-  const parsed = new Date(cleaned);
-  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
+  return HtmlScan.toIsoDate(raw.replace(HtmlScan.ORDINAL_SUFFIX, '$1').trim());
 }
 
 /**
  * Ddlvalley.me adapter — pulls movie releases from the `/category/movies/`
  * listing. Used as a parallel source to scnsrc so a Cloudflare block on
- * either site doesn't lose us the day's releases..
+ * either site doesn't lose us the day's releases.
  * @public
  */
 export class DdlvalleySource implements Source {
@@ -199,20 +108,7 @@ export class DdlvalleySource implements Source {
    * @returns The releases found, in page order.
    */
   public extract(html: string): ExtractedRelease[] {
-    const offsets = Array.from(html.matchAll(POST_RE), (match) => ({
-      id: match[1],
-      idx: match.index,
-    })).filter(
-      (offset): offset is { id: string; idx: number } =>
-        offset.id !== undefined,
-    );
-
-    return offsets.flatMap((offset, index) => {
-      const start = offset.idx;
-      const next = offsets[index + 1];
-      const end = next ? next.idx : html.length;
-      const chunk = html.slice(start, end);
-
+    return HtmlScan.postChunks(html, POST_RE).flatMap(({ id, chunk }) => {
       const downloadMatch = new DdlvalleyLinks().findDownloadLink(chunk);
       const imdbMatch = IMDB_RE.exec(chunk);
       if (!downloadMatch || !imdbMatch) {
@@ -232,12 +128,12 @@ export class DdlvalleySource implements Source {
       const imageUrl = IMG_RE.exec(chunk)?.[1];
       const plotRaw = PLOT_RE.exec(chunk)?.[1];
       const excerpt = plotRaw
-        ? stripTags(plotRaw).replaceAll(/\s+/gu, ' ').trim()
+        ? HtmlScan.stripTags(plotRaw).replaceAll(/\s+/gu, ' ').trim()
         : undefined;
 
       return [
         {
-          externalId: offset.id,
+          externalId: id,
           imdbId,
           title: title.trim(),
           url,

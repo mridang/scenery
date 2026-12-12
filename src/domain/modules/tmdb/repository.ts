@@ -1,134 +1,89 @@
 /**
  * @packageDocumentation
  *
- * Database access for the tmdb module: {@link TmdbRepository} owns the genre,
- * film and people rows, and {@link OmdbRepository} reads and writes the OMDb
- * rating columns that live on the same `tmdb_movies` rows.
+ * Database access for the tmdb module: {@link TmdbRepository} owns the film
+ * rows, and {@link OmdbRepository} reads and writes the OMDb rating columns
+ * that live on the same `tmdb_movies` rows.
+ *
+ * The module is allowed to run past 200 lines here: the two classes share one
+ * table, and the ratings columns cannot move to another module without a
+ * schema change.
  */
 
 import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
-import { z } from 'zod';
 
-import { TmdbMovieResponseSchema } from './model';
-import { tmdbGenres, tmdbMovies, tmdbPeople } from './schema';
+import { MovieCredits, PersonIds } from './model';
+import { tmdbMovies } from './schema';
 import type { Database } from '@/lib/cloudflare';
-import type {
-  OmdbEnrichResult,
-  TmdbCastEntry,
-  TmdbCrewEntry,
-  TmdbFindMovie,
-  TmdbGenre,
-  TmdbMovieResponse,
-  TmdbPersonResponse,
-} from './model';
+import type { RatingsRecord, TmdbFindMovie, TmdbMovieResponse } from './model';
 
 const FOUR_DIGIT_YEAR_PREFIX = /^\d{4}/u;
 
-/** The JSON array of TMDB ids stored in `cast_ids` / `director_ids`. */
-const ID_LIST = z.array(z.number());
+/** Found films that credit someone: the rows whose talent can be scored. */
+const HAS_PEOPLE = and(
+  eq(tmdbMovies.status, 'found'),
+  or(isNotNull(tmdbMovies.cast_ids), isNotNull(tmdbMovies.director_ids)),
+);
 
-/**
- * Database access for TMDB enrichment. The enricher orchestrates calls
- * against this class; the underlying schema is invisible to it.
- * @public
- */
+/** Reads and writes `tmdb_movies` so the service never sees the schema. */
 export class TmdbRepository {
+  /** @param db - The Drizzle client the rows are read from and written to. */
   public constructor(private readonly db: Database) {}
 
-  /** Number of rows currently in {@link tmdb_genres}. */
-  public async countGenres(): Promise<number> {
-    const row = await this.db
-      .select({ n: sql<number>`COUNT(*)` })
-      .from(tmdbGenres)
-      .get();
-    return row?.n ?? 0;
-  }
-
-  /** Upsert one TMDB genre. */
-  public async upsertGenre(genre: TmdbGenre): Promise<void> {
-    await this.db
-      .insert(tmdbGenres)
-      .values({ id: genre.id, name: genre.name })
-      .onConflictDoUpdate({
-        target: tmdbGenres.id,
-        set: { name: genre.name },
-      });
-  }
-
-  /** Imdb ids already found but missing credit data. */
-  public async pendingCreditIds(
-    limit: number,
-  ): Promise<{ imdb_id: string; tmdb_id: number }[]> {
-    const rows = await this.db
-      .select({ imdb_id: tmdbMovies.imdb_id, tmdb_id: tmdbMovies.tmdb_id })
-      .from(tmdbMovies)
-      .where(
-        and(
-          eq(tmdbMovies.status, 'found'),
-          isNotNull(tmdbMovies.tmdb_id),
-          isNull(tmdbMovies.credits_fetched_at),
-        ),
-      )
-      .limit(limit);
-    return rows.flatMap((row) =>
-      row.tmdb_id === null
-        ? []
-        : [{ imdb_id: row.imdb_id, tmdb_id: row.tmdb_id }],
-    );
-  }
-
-  /** Persist an HTTP error against a movie's tmdb_movies row. */
+  /**
+   * Stores an HTTP error on the film's row, replacing any earlier outcome.
+   * @param imdbId - The film's IMDb id.
+   * @param raw - The raw response body.
+   * @param errorMessage - What went wrong.
+   * @param now - The fetch time as an ISO string.
+   */
   public async recordMovieError(
     imdbId: string,
     raw: string,
     errorMessage: string,
     now: string,
   ): Promise<void> {
+    const values = {
+      status: 'error' as const,
+      raw_response: raw,
+      fetched_at: now,
+      error: errorMessage,
+    };
     await this.db
       .insert(tmdbMovies)
-      .values({
-        imdb_id: imdbId,
-        status: 'error',
-        raw_response: raw,
-        fetched_at: now,
-        error: errorMessage,
-      })
-      .onConflictDoUpdate({
-        target: tmdbMovies.imdb_id,
-        set: {
-          status: 'error',
-          raw_response: raw,
-          fetched_at: now,
-          error: errorMessage,
-        },
-      });
+      .values({ imdb_id: imdbId, ...values })
+      .onConflictDoUpdate({ target: tmdbMovies.imdb_id, set: values });
   }
 
-  /** Persist a 'not_found' verdict against a movie's tmdb_movies row. */
+  /**
+   * Stores a "TMDB does not know this film" verdict on the film's row.
+   * @param imdbId - The film's IMDb id.
+   * @param raw - The raw response body.
+   * @param now - The fetch time as an ISO string.
+   */
   public async recordMovieNotFound(
     imdbId: string,
     raw: string,
     now: string,
   ): Promise<void> {
+    const values = {
+      status: 'not_found' as const,
+      raw_response: raw,
+      fetched_at: now,
+    };
     await this.db
       .insert(tmdbMovies)
-      .values({
-        imdb_id: imdbId,
-        status: 'not_found',
-        raw_response: raw,
-        fetched_at: now,
-      })
-      .onConflictDoUpdate({
-        target: tmdbMovies.imdb_id,
-        set: {
-          status: 'not_found',
-          raw_response: raw,
-          fetched_at: now,
-        },
-      });
+      .values({ imdb_id: imdbId, ...values })
+      .onConflictDoUpdate({ target: tmdbMovies.imdb_id, set: values });
   }
 
-  /** Persist a successful /find lookup. */
+  /**
+   * Stores a successful `/find` lookup and clears any earlier error.
+   * @param imdbId - The film's IMDb id.
+   * @param movie - The first `/find` result.
+   * @param raw - The raw response body.
+   * @param now - The fetch time as an ISO string.
+   */
   public async upsertFoundMovie(
     imdbId: string,
     movie: TmdbFindMovie,
@@ -167,8 +122,12 @@ export class TmdbRepository {
   }
 
   /**
-   * Persist the movie+credits payload (runtime, budget, language,
-   * production companies, director, top cast, plus the raw response).
+   * Stores the `/movie` payload: runtime, budget, revenue, language, the
+   * credit columns and the raw response.
+   * @param imdbId - The film's IMDb id.
+   * @param movie - The parsed `/movie` response.
+   * @param raw - The raw response body, kept so columns can be backfilled.
+   * @param now - The fetch time as an ISO string.
    */
   public async updateMovieCredits(
     imdbId: string,
@@ -176,24 +135,6 @@ export class TmdbRepository {
     raw: string,
     now: string,
   ): Promise<void> {
-    const crew = movie.credits?.crew ?? [];
-    const cast = (movie.credits?.cast ?? []).slice(0, 5);
-    const directorRows: readonly TmdbCrewEntry[] = crew.filter(
-      (member) => member.job === 'Director',
-    );
-    const directors = directorRows.flatMap((member) =>
-      member.name ? [member.name] : [],
-    );
-    const directorIds = directorRows.flatMap((member) =>
-      typeof member.id === 'number' ? [member.id] : [],
-    );
-    const castIds = cast.flatMap((member: TmdbCastEntry) =>
-      typeof member.id === 'number' ? [member.id] : [],
-    );
-    const companies = (movie.production_companies ?? [])
-      .filter((company) => company.id !== undefined)
-      .map((company) => ({ id: company.id, name: company.name }));
-
     await this.db
       .update(tmdbMovies)
       .set({
@@ -201,28 +142,21 @@ export class TmdbRepository {
         budget: movie.budget ?? null,
         revenue: movie.revenue ?? null,
         original_language: movie.original_language ?? null,
-        director: directors.length > 0 ? directors.join(', ') : null,
-        top_cast:
-          cast.length > 0
-            ? JSON.stringify(
-                cast.map((member: TmdbCastEntry) => ({
-                  name: member.name,
-                  character: member.character,
-                })),
-              )
-            : null,
-        cast_ids: castIds.length > 0 ? JSON.stringify(castIds) : null,
-        director_ids:
-          directorIds.length > 0 ? JSON.stringify(directorIds) : null,
-        production_companies:
-          companies.length > 0 ? JSON.stringify(companies) : null,
+        ...MovieCredits.columns(movie),
         raw_credits: raw,
         credits_fetched_at: now,
       })
       .where(eq(tmdbMovies.imdb_id, imdbId));
   }
 
-  /** Record a credits-fetch error without overwriting a prior good row. */
+  /**
+   * Records a failed credits fetch without touching the rest of the row, so a
+   * film that was found stays found.
+   * @param imdbId - The film's IMDb id.
+   * @param raw - The raw response body.
+   * @param errorMessage - What went wrong.
+   * @param now - The fetch time as an ISO string.
+   */
   public async recordCreditsError(
     imdbId: string,
     raw: string,
@@ -236,11 +170,13 @@ export class TmdbRepository {
   }
 
   /**
-   * Re-parses already-stored /movie responses to populate columns that
-   * were added in later migrations (budget/revenue, cast_ids,
-   * director_ids, production_companies, original_language). No network.
+   * Lists the stored `/movie` bodies of found films that still lack a column
+   * added by a later migration.
+   * @returns Each film's IMDb id with its raw credits text.
    */
-  public async backfillFromRawCredits(): Promise<number> {
+  public async unfilledCredits(): Promise<
+    readonly { imdb_id: string; raw_credits: string }[]
+  > {
     const stored = await this.db
       .select({
         imdb_id: tmdbMovies.imdb_id,
@@ -259,79 +195,50 @@ export class TmdbRepository {
           ),
         ),
       );
-    const rows = stored.flatMap((row) =>
+    return stored.flatMap((row) =>
       row.raw_credits === null
         ? []
         : [{ imdb_id: row.imdb_id, raw_credits: row.raw_credits }],
     );
-
-    return rows.reduce<Promise<number>>(async (accP, row) => {
-      const updated = await accP;
-      try {
-        const json = TmdbMovieResponseSchema.parse(JSON.parse(row.raw_credits));
-        const crew = json.credits?.crew ?? [];
-        const cast = (json.credits?.cast ?? []).slice(0, 5);
-        const directorIds = crew
-          .filter((member) => member.job === 'Director')
-          .map((member) => member.id)
-          .filter((id): id is number => typeof id === 'number');
-        const castIds = cast
-          .map((member: TmdbCastEntry) => member.id)
-          .filter((id): id is number => typeof id === 'number');
-        const companies = (json.production_companies ?? [])
-          .filter((company) => company.id !== undefined)
-          .map((company) => ({ id: company.id, name: company.name }));
-        await this.db
-          .update(tmdbMovies)
-          .set({
-            budget: json.budget ?? null,
-            revenue: json.revenue ?? null,
-            original_language: sql`COALESCE(original_language, ${json.original_language ?? null})`,
-            cast_ids: sql`COALESCE(cast_ids, ${castIds.length > 0 ? JSON.stringify(castIds) : null})`,
-            director_ids: sql`COALESCE(director_ids, ${directorIds.length > 0 ? JSON.stringify(directorIds) : null})`,
-            production_companies: sql`COALESCE(production_companies, ${companies.length > 0 ? JSON.stringify(companies) : null})`,
-          })
-          .where(eq(tmdbMovies.imdb_id, row.imdb_id));
-        return updated + 1;
-      } catch {
-        /* skip malformed rows */
-        return updated;
-      }
-    }, Promise.resolve(0));
   }
 
-  /** Collect cast+director ids referenced by any successful movie. */
-  public async collectReferencedPeople(): Promise<Set<number>> {
-    const rows = await this.db
-      .select({
-        cast_ids: tmdbMovies.cast_ids,
-        director_ids: tmdbMovies.director_ids,
+  /**
+   * Fills the columns a later migration added from a film's stored `/movie`
+   * response, never overwriting a value that is already there.
+   * @param imdbId - The film's IMDb id.
+   * @param movie - The parsed stored response.
+   */
+  public async fillMissingColumns(
+    imdbId: string,
+    movie: TmdbMovieResponse,
+  ): Promise<void> {
+    const columns = MovieCredits.columns(movie);
+    await this.db
+      .update(tmdbMovies)
+      .set({
+        budget: movie.budget ?? null,
+        revenue: movie.revenue ?? null,
+        original_language: sql`COALESCE(original_language, ${movie.original_language ?? null})`,
+        cast_ids: sql`COALESCE(cast_ids, ${columns.cast_ids})`,
+        director_ids: sql`COALESCE(director_ids, ${columns.director_ids})`,
+        production_companies: sql`COALESCE(production_companies, ${columns.production_companies})`,
       })
-      .from(tmdbMovies)
-      .where(
-        and(
-          eq(tmdbMovies.status, 'found'),
-          or(
-            isNotNull(tmdbMovies.cast_ids),
-            isNotNull(tmdbMovies.director_ids),
-          ),
-        ),
-      );
-    const ids = rows.flatMap((row) =>
-      [row.cast_ids, row.director_ids]
-        .filter((raw): raw is string => raw !== null)
-        .flatMap((raw) => {
-          try {
-            return ID_LIST.parse(JSON.parse(raw));
-          } catch {
-            return [];
-          }
-        }),
-    );
-    return new Set<number>(ids);
+      .where(eq(tmdbMovies.imdb_id, imdbId));
   }
 
-  /** Cast + director ids referenced by ONE movie (deduped). */
+  /** Every person id credited on any found film. */
+  public async referencedPeople(): Promise<Set<number>> {
+    const rows = await this.movieTalentInputs();
+    return new Set<number>(
+      rows.flatMap((row) => PersonIds.parse(row.cast_ids, row.director_ids)),
+    );
+  }
+
+  /**
+   * The person ids credited on one film.
+   * @param imdbId - The film's IMDb id.
+   * @returns The ids without duplicates, empty for an unknown film.
+   */
   public async peopleIdsForMovie(imdbId: string): Promise<number[]> {
     const row = await this.db
       .select({
@@ -341,64 +248,12 @@ export class TmdbRepository {
       .from(tmdbMovies)
       .where(eq(tmdbMovies.imdb_id, imdbId))
       .get();
-    if (!row) {
-      return [];
-    }
-    const ids = [row.cast_ids, row.director_ids]
-      .filter((raw): raw is string => raw !== null)
-      .flatMap((raw) => {
-        try {
-          return ID_LIST.parse(JSON.parse(raw));
-        } catch {
-          return [];
-        }
-      });
-    return [...new Set<number>(ids)];
+    return row
+      ? [...new Set<number>(PersonIds.parse(row.cast_ids, row.director_ids))]
+      : [];
   }
 
-  /** Ids in tmdb_people. */
-  public async knownPeopleIds(): Promise<Set<number>> {
-    const rows = await this.db.select({ id: tmdbPeople.id }).from(tmdbPeople);
-    return new Set<number>(rows.map((row) => row.id));
-  }
-
-  /** People still missing a prestige_score — covers the migration backfill. */
-  public async stalePeopleIds(): Promise<Set<number>> {
-    const rows = await this.db
-      .select({ id: tmdbPeople.id })
-      .from(tmdbPeople)
-      .where(isNull(tmdbPeople.prestige_score));
-    return new Set<number>(rows.map((row) => row.id));
-  }
-
-  /** Persist a person row with their computed prestige score. */
-  public async upsertPerson(
-    person: TmdbPersonResponse,
-    fallbackId: number,
-    prestige: number,
-    totalCredits: number,
-    raw: string,
-    now: string,
-  ): Promise<void> {
-    const values = {
-      name: person.name ?? null,
-      popularity: person.popularity ?? null,
-      known_for_department: person.known_for_department ?? null,
-      prestige_score: prestige,
-      total_credits: totalCredits,
-      fetched_at: now,
-      raw_response: raw,
-    };
-    await this.db
-      .insert(tmdbPeople)
-      .values({ id: person.id ?? fallbackId, ...values })
-      .onConflictDoUpdate({
-        target: tmdbPeople.id,
-        set: values,
-      });
-  }
-
-  /** Movies + their person id arrays. Used to recompute talent_score. */
+  /** Found films with the JSON id lists of their people, which talent scoring reads. */
   public async movieTalentInputs(): Promise<
     { imdb_id: string; cast_ids: string | null; director_ids: string | null }[]
   > {
@@ -409,37 +264,14 @@ export class TmdbRepository {
         director_ids: tmdbMovies.director_ids,
       })
       .from(tmdbMovies)
-      .where(
-        and(
-          eq(tmdbMovies.status, 'found'),
-          or(
-            isNotNull(tmdbMovies.cast_ids),
-            isNotNull(tmdbMovies.director_ids),
-          ),
-        ),
-      );
+      .where(HAS_PEOPLE);
   }
 
-  /** Map person_id → max(prestige_score, popularity) for scoring. */
-  public async peoplePrestigeMap(): Promise<Map<number, number>> {
-    const rows = await this.db
-      .select({
-        id: tmdbPeople.id,
-        pop: sql<
-          number | null
-        >`COALESCE(${tmdbPeople.prestige_score}, ${tmdbPeople.popularity})`.as(
-          'pop',
-        ),
-      })
-      .from(tmdbPeople);
-    return new Map<number, number>(
-      rows
-        .filter((row): row is { id: number; pop: number } => row.pop !== null)
-        .map((row) => [row.id, row.pop]),
-    );
-  }
-
-  /** Write a movie's computed talent_score. */
+  /**
+   * Stores a film's talent score.
+   * @param imdbId - The film's IMDb id.
+   * @param score - The best prestige among its people.
+   */
   public async updateTalentScore(imdbId: string, score: number): Promise<void> {
     await this.db
       .update(tmdbMovies)
@@ -453,6 +285,7 @@ export class TmdbRepository {
  * so the catalog view picks the ratings up without a join.
  */
 export class OmdbRepository {
+  /** @param db - The Drizzle client the rows are read from and written to. */
   public constructor(private readonly db: Database) {}
 
   /**
@@ -487,7 +320,7 @@ export class OmdbRepository {
    */
   public async persist(
     imdbId: string,
-    result: OmdbEnrichResult,
+    result: RatingsRecord,
     nowIso: string,
   ): Promise<void> {
     await this.db

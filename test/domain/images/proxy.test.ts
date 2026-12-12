@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { fetchImage, isImagesBinding } from '@/domain/images/proxy';
 import { SITE_NAME } from '@/domain/site';
-import type { SafeFetcher } from '@/domain/http/safe-fetch';
+import type { SafeFetcher } from '@/domain/http/capped-fetch-types';
 
 /** What the stand-in Images binding was asked for. */
 interface SeenWidth {

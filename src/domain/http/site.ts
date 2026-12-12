@@ -97,4 +97,5 @@ export const DISCOVERY_PATHS: ReadonlySet<string> = new Set([
 /** Where browsers send their policy reports (the Content-Security-Policy `report-uri`). */
 export const CSP_REPORT_PATH = '/csp/reports';
 
+/** Per-path `Cache-Control` overrides for pages. Empty: every page uses the default of the shared cache layer. */
 export const PAGE_CACHE_RULES: Readonly<Record<string, string>> = {};

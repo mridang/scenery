@@ -8,7 +8,10 @@
  */
 
 import { fetchCapped } from '@/domain/http/safe-fetch';
-import type { FetchFailure, SafeFetcher } from '@/domain/http/safe-fetch';
+import type {
+  FetchFailure,
+  SafeFetcher,
+} from '@/domain/http/capped-fetch-types';
 
 /** The most a picture may weigh before we refuse it. */
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -41,10 +44,10 @@ export function isImagesBinding(value: unknown): value is ImagesLike {
   );
 }
 
-/** What fetching a picture gave: its bytes and type, or why not. */
 /** The HTTP status a failed picture fetch is answered with. */
 type ImageFailureStatus = 400 | 404 | 413 | 415 | 502;
 
+/** What fetching a picture gave: its bytes and type, or why not. */
 export type ImageResult =
   | {
       readonly ok: true;

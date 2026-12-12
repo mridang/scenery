@@ -6,13 +6,12 @@
  */
 
 import { PageRequester } from '../request-page';
+import { HtmlScan } from './html-scan';
 import type {
   ExtractedRelease,
   FetchResult,
   Source,
 } from '@/domain/modules/sources';
-
-const ORDINAL_SUFFIX = /(\d)(?:st|nd|rd|th)/u;
 
 const BASE_URL = 'https://www.scnsrc.me/category/films/hd/';
 
@@ -24,76 +23,9 @@ const CATEGORY_RE = /rel="category tag"[^>]*>([^<]+)</gu;
 const IMG_RE = /<img[^>]+src="([^"]+)"/u;
 const EXCERPT_RE = /<p[^>]*>([\s\S]*?)<\/p>/u;
 
-/** Where the whitespace run that starts at `from` ends. */
-function skipWhitespace(text: string, from: number): number {
-  const whitespace = Object.assign(/\s*/uy, { lastIndex: from });
-  return from + (whitespace.exec(text)?.[0].length ?? 0);
-}
-
-/** The `href="..."` of an anchor opened at `at`: its value and where it ends. */
-function hrefAfter(
-  text: string,
-  at: number,
-  opening: string,
-): { href: string; end: number } | undefined {
-  if (!text.startsWith(opening, at)) {
-    return undefined;
-  }
-  const spaced = skipWhitespace(text, at + opening.length);
-  if (spaced === at + opening.length || !text.startsWith('href="', spaced)) {
-    return undefined;
-  }
-  const from = spaced + 'href="'.length;
-  const close = text.indexOf('"', from);
-  return close > from
-    ? { href: text.slice(from, close), end: close + 1 }
-    : undefined;
-}
-
-/**
- * The value of a `<prefix> ...word..."` attribute at `at`: after the prefix
- * come spaces, then text up to the next quote, as `prefix\s+([^"]+)"` reads it
- * (when only spaces precede the quote, the last space is the value).
- */
-function quotedValue(
-  text: string,
-  at: number,
-  prefix: string,
-): { value: string; end: number } | undefined {
-  const from = at + prefix.length;
-  const word = skipWhitespace(text, from);
-  if (word === from) {
-    return undefined;
-  }
-  const close = text.indexOf('"', word);
-  if (close > word) {
-    return { value: text.slice(word, close), end: close + 1 };
-  }
-  return close === word && word - from >= 2
-    ? { value: text.slice(word - 1, word), end: word + 1 }
-    : undefined;
-}
-
-/**
- * Every `prefix` inside the tag that starts at `from` (before its first `>`),
- * last one first, as `[^>]*prefix` tries them.
- */
-function prefixesInTag(
-  text: string,
-  from: number,
-  prefix: string,
-): readonly number[] {
-  const gt = text.indexOf('>', from);
-  const last = gt === -1 ? text.length - 1 : gt - 1;
-  return Array.from(
-    { length: Math.max(0, last - from + 1) },
-    (_, offset) => last - offset,
-  ).filter((at) => text.startsWith(prefix, at));
-}
-
 /** Where `<h2>` and the whitespace after it end, when an anchor opens there. */
 function afterHeading(chunk: string, at: number): number {
-  return skipWhitespace(chunk, at + '<h2>'.length);
+  return HtmlScan.skipWhitespace(chunk, at + '<h2>'.length);
 }
 
 /**
@@ -113,7 +45,7 @@ export class ScnsrcLinks {
     return chunk
       .matchAll(/<h2>/gu)
       .map(({ index: at }): [string, string] | undefined => {
-        const link = hrefAfter(chunk, afterHeading(chunk, at), '<a');
+        const link = HtmlScan.hrefAfter(chunk, afterHeading(chunk, at), '<a');
         const text = link ? linkText(chunk, link.end) : undefined;
         return link && text !== undefined ? [link.href, text] : undefined;
       })
@@ -124,9 +56,9 @@ export class ScnsrcLinks {
 /** The text of the anchor whose `title="Goto ..."` sits in the tag from `from`. */
 function linkText(chunk: string, from: number): string | undefined {
   const prefix = 'title="Goto';
-  return prefixesInTag(chunk, from, prefix)
+  return HtmlScan.prefixesInTag(chunk, from, prefix)
     .map((found) => {
-      const title = quotedValue(chunk, found, prefix);
+      const title = HtmlScan.quotedValue(chunk, found, prefix);
       const close = title ? chunk.indexOf('>', title.end) : -1;
       const end = close === -1 ? -1 : chunk.indexOf('<', close + 1);
       return end > close + 1 && chunk.startsWith('</a>', end)
@@ -136,27 +68,19 @@ function linkText(chunk: string, from: number): string | undefined {
     .find((text) => text !== undefined);
 }
 
-/** Removes every `<...>` run; same result as `replaceAll(/<[^>]+>/g, '')`, in linear time. */
-function stripTags(html: string): string {
-  const open = html.indexOf('<');
-  const close = open === -1 ? -1 : html.indexOf('>', open + 1);
-  if (close === -1) {
-    return html;
-  }
-  return close === open + 1
-    ? html.slice(0, open + 1) + stripTags(html.slice(open + 1))
-    : html.slice(0, open) + stripTags(html.slice(close + 1));
-}
-
-/** Turns scnsrc's display date into an ISO string, or `undefined` when it does not parse. */
+/**
+ * Turns scnsrc's display date into an ISO string, or `undefined` when it does
+ * not parse. The observed format is "Jun 5th, 2026, at 5:25 am", so the
+ * ordinal suffix and the word "at" are removed before parsing.
+ */
 function parseScnsrcDate(raw: string | undefined): string | undefined {
   if (raw === undefined) {
     return undefined;
   }
-  // Format observed: "Jun 5th, 2026, at 5:25 am"
-  const cleaned = raw.replace(ORDINAL_SUFFIX, '$1').replace(' at ', ' ');
-  const parsed = new Date(cleaned);
-  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
+  const cleaned = raw
+    .replace(HtmlScan.ORDINAL_SUFFIX, '$1')
+    .replace(' at ', ' ');
+  return HtmlScan.toIsoDate(cleaned);
 }
 
 /**
@@ -207,20 +131,7 @@ export class ScnsrcSource implements Source {
    * @returns The releases found, in page order.
    */
   public extract(html: string): ExtractedRelease[] {
-    const offsets = Array.from(html.matchAll(POST_RE), (match) => ({
-      id: match[1],
-      idx: match.index,
-    })).filter(
-      (offset): offset is { id: string; idx: number } =>
-        offset.id !== undefined,
-    );
-
-    return offsets.flatMap((offset, index) => {
-      const start = offset.idx;
-      const next = offsets[index + 1];
-      const end = next ? next.idx : html.length;
-      const chunk = html.slice(start, end);
-
+    return HtmlScan.postChunks(html, POST_RE).flatMap(({ id, chunk }) => {
       const titleMatch = new ScnsrcLinks().findTitleLink(chunk);
       const imdbMatch = IMDB_RE.exec(chunk);
       if (!titleMatch || !imdbMatch) {
@@ -240,12 +151,12 @@ export class ScnsrcSource implements Source {
       const imageUrl = IMG_RE.exec(chunk)?.[1];
       const excerptRaw = EXCERPT_RE.exec(chunk)?.[1];
       const excerpt = excerptRaw
-        ? stripTags(excerptRaw).replaceAll(/\s+/gu, ' ').trim()
+        ? HtmlScan.stripTags(excerptRaw).replaceAll(/\s+/gu, ' ').trim()
         : undefined;
 
       return [
         {
-          externalId: offset.id,
+          externalId: id,
           imdbId,
           title: title.trim(),
           url,

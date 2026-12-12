@@ -14,6 +14,9 @@ import type { OperationRow, OperationsStore } from './ports';
 
 /** Inserts, finishes and reads operation rows in the `operations` table. */
 export class OperationRepository implements OperationsStore {
+  /**
+   * @param db - The D1 database the operation log lives in.
+   */
   public constructor(private readonly db: Database) {}
 
   /** Inserts the row for an operation that has started, as `running`. */

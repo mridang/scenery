@@ -13,6 +13,7 @@ import { and, asc, count, eq, gt, lte, ne, notExists } from 'drizzle-orm';
 import { movies, torrentLookups } from '@/domain/db/schema';
 import type { Database } from '@/lib/cloudflare';
 
+/** How long a post must age before seeders are worth looking up. */
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The films due a lookup, and how many were held back as too fresh. */
@@ -21,7 +22,15 @@ export interface TorrentCandidates {
   readonly tooFresh: number;
 }
 
+/**
+ * Decides which films the torrent pipeline should look up next. It is the one
+ * place that knows about the 24 hour settling period, so the cron run and the
+ * operator-triggered run agree on what "due" means.
+ */
 export class ReadTorrentCandidates {
+  /**
+   * @param db - The D1 database; this read model queries it directly.
+   */
   constructor(private readonly db: Database) {}
 
   /**

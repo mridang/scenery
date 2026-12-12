@@ -13,7 +13,7 @@
  * and widths an app uses is in `site.ts`.
  */
 
-import { isPublicWebUrl } from '@/domain/http/safe-fetch';
+import { isPublicWebUrl } from '@/domain/http/public-url';
 import { parseUrl } from '@/utils/url';
 import { ALLOWED_HOSTS, ALLOWED_WIDTHS } from './site';
 

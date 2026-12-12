@@ -18,6 +18,9 @@ import type { Database } from '@/lib/cloudflare';
  * @public
  */
 export class SourcesRepository {
+  /**
+   * @param db - The D1 database holding sources, pages and attempts.
+   */
   public constructor(private readonly db: Database) {}
 
   /**
@@ -40,7 +43,8 @@ export class SourcesRepository {
   }
 
   /**
-   * Compute the next attempt number for a (source, page) pair.
+   * Compute the next attempt number for a (source, page) pair. Reads one row:
+   * the newest attempt is the last entry of the (source, page, attempt) index.
    * @param sourceId - PK of the source row.
    * @param pageNumber - One-based page index.
    * @returns The attempt number to use for the next write.
@@ -49,7 +53,6 @@ export class SourcesRepository {
     sourceId: number,
     pageNumber: number,
   ): Promise<number> {
-    // The newest attempt is the last entry of the (source, page, attempt) index, so one row is read.
     const row = await this.db
       .select({ n: fetchAttempts.attempt_number })
       .from(fetchAttempts)

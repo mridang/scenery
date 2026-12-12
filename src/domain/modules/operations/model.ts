@@ -12,8 +12,10 @@ export const OPERATION_TYPES = [
   'omdb_backfill',
   'push_trigger',
 ] as const;
+/** One of {@link OPERATION_TYPES}. */
 export type OperationType = (typeof OPERATION_TYPES)[number];
 
 /** Where an operation is: running, or how it ended. */
 export const OPERATION_STATUSES = ['running', 'succeeded', 'failed'] as const;
+/** One of {@link OPERATION_STATUSES}. */
 export type OperationStatus = (typeof OPERATION_STATUSES)[number];

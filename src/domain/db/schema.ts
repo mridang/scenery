@@ -19,5 +19,7 @@ export {
   pageSnapshots,
   sources,
 } from '../modules/sources/schema';
-export { tmdbGenres, tmdbMovies, tmdbPeople } from '../modules/tmdb/schema';
+export { tmdbGenres } from '../modules/genres/schema';
+export { tmdbPeople } from '../modules/people/schema';
+export { tmdbMovies } from '../modules/tmdb/schema';
 export { torrentLookups, torrents } from '../modules/torrents/schema';

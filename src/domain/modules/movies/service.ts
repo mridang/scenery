@@ -14,6 +14,9 @@ import type { MoviesStore } from './ports';
  * @public
  */
 export class MoviesService {
+  /**
+   * @param repository - Where films and releases are kept.
+   */
   public constructor(private readonly repository: MoviesStore) {}
 
   /**

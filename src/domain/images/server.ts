@@ -80,6 +80,9 @@ export function runInBackground(work: Promise<unknown>): void {
  * then `serve` each request. A thin handle over {@link serveImage}.
  */
 export class ImageService {
+  /**
+   * @param deps - The access rules, fetcher and cache the service works with.
+   */
   public constructor(private readonly deps: ImageServiceDeps) {}
 
   /** Serve the picture named by the request's `url` and `w` params. */

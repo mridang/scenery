@@ -22,11 +22,13 @@ export function isRetryableStatus(status: number): boolean {
   return [408, 409, 429].includes(status) || (status >= 500 && status < 600);
 }
 
+/** Exponential delay for the given attempt, plus random jitter so concurrent retries spread out. */
 function backoffMs(attempt: number, base: number, jitter: number): number {
   const sample = crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
   return base * 2 ** attempt + Math.floor((sample / 2 ** 32) * jitter);
 }
 
+/** Resolves after `ms` milliseconds. */
 async function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);

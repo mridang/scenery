@@ -18,10 +18,14 @@
  * It introduces itself with one honest `User-Agent` that says who to contact.
  */
 
+import { isPublicWebUrl } from '@/domain/http/public-url';
 import { parseUrl } from '@/utils/url';
-
-const IS_PUBLIC_WEB_URL_PATTERN = /\.$/u;
-const IS_PUBLIC_WEB_URL_PATTERN_2 = /^[\d.]+$/u;
+import type {
+  CappedFetchOptions,
+  CappedFetchResult,
+  FetchFailure,
+  SafeFetcher,
+} from '@/domain/http/capped-fetch-types';
 
 /**
  * Who we say we are when the caller names nobody. A caller passes its own
@@ -29,132 +33,6 @@ const IS_PUBLIC_WEB_URL_PATTERN_2 = /^[\d.]+$/u;
  * in their logs can find out what we are; this is only the fallback.
  */
 const DEFAULT_USER_AGENT = 'safe-fetch';
-
-/** The longest address we will follow; real links are far shorter. */
-const MAX_URL_LENGTH = 2048;
-
-/** Name endings that are not on the public web (private networks, reserved names). */
-const NOT_PUBLIC =
-  /\.(local|localhost|localdomain|internal|intranet|private|lan|home|corp|test|invalid|example|arpa)$/u;
-
-/**
- * Whether an address is a public web address we are willing to fetch: http or
- * https on the usual ports, with a real hostname. Not an IP address (of any
- * kind), not `localhost`, not an internal or reserved name, no login in the
- * address. This keeps the fetcher from being aimed at anything inside a
- * network.
- */
-export function isPublicWebUrl(value: string): boolean {
-  if (value.length > MAX_URL_LENGTH) {
-    return false;
-  }
-  const url = parseUrl(value);
-  if (!url) {
-    return false;
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    return false;
-  }
-  if (url.port && url.port !== '80' && url.port !== '443') {
-    return false;
-  }
-  if (url.username || url.password) {
-    return false;
-  }
-  // `localhost.` is the same host as `localhost`.
-  const host = url.hostname
-    .toLowerCase()
-    .replace(IS_PUBLIC_WEB_URL_PATTERN, '');
-  return !(
-    !host.includes('.') ||
-    host.startsWith('[') ||
-    IS_PUBLIC_WEB_URL_PATTERN_2.test(host) ||
-    NOT_PUBLIC.test(host)
-  );
-}
-
-/** Cloudflare's hint to keep the fetched original at the edge (ignored by other runtimes). */
-export type EdgeCacheHint = {
-  readonly cacheEverything: boolean;
-  readonly cacheTtl: number;
-};
-
-/** Request options plus Cloudflare's `cf` extension, which other runtimes ignore. */
-export type SafeRequestInit = RequestInit & {
-  readonly cf?: EdgeCacheHint;
-};
-
-/** The fetch function, narrowed to what this module needs, so tests can fake it. */
-export type SafeFetcher = (
-  url: string,
-  init: SafeRequestInit,
-) => Promise<Response>;
-
-/** The real `fetch`, looked up when called so a test can replace the global. */
-const realFetch: SafeFetcher = async (url, init) => fetch(url, init);
-
-/** How to fetch: the limits, and what is acceptable. */
-export interface CappedFetchOptions {
-  /** The most body bytes to read. */
-  readonly maxBytes: number;
-  /** Give up after this long, counting every redirect and the body. */
-  readonly timeoutMs: number;
-  /** The `Accept` header to send. */
-  readonly accept: string;
-
-  /**
-   * Whether a response with this media type (lowercase, parameters removed, an
-   * empty string when the site did not say) is wanted. Anything else is refused
-   * before its body is read.
-   */
-  readonly acceptsType: (mediaType: string) => boolean;
-  /** How many redirects to follow (default 3). */
-  readonly maxRedirects?: number;
-
-  /**
-   * What to do with a body longer than `maxBytes`: refuse it (the default), or
-   * keep its first `maxBytes` bytes. Truncating suits a page whose useful part
-   * comes early; a photo cut short is useless.
-   */
-  readonly overflow?: 'reject' | 'truncate';
-  /** Keep the original at the edge (Cloudflare only). */
-  readonly edgeCache?: EdgeCacheHint;
-  /** How to introduce ourselves to the site; a neutral default when left out. */
-  readonly userAgent?: string;
-  /** The function that fetches; the real `fetch` when left out. */
-  readonly fetcher?: SafeFetcher;
-  /** The method to send (`GET` when left out). */
-  readonly method?: string;
-  /** Extra request headers (a webhook's signature, a push's encoding). */
-  readonly headers?: Readonly<Record<string, string>>;
-  /** The request body, for a `POST`. */
-  readonly body?: BodyInit;
-}
-
-/** Why a fetch gave nothing. */
-export type FetchFailure =
-  | { readonly reason: 'blocked' }
-  | { readonly reason: 'unreachable' }
-  | { readonly reason: 'timeout' }
-  | { readonly reason: 'redirects' }
-  | { readonly reason: 'type' }
-  | { readonly reason: 'too-large' }
-  | { readonly reason: 'status'; readonly status: number };
-
-/** What a capped fetch came to: the body, or why there is none. */
-export type CappedFetchResult =
-  | {
-      readonly ok: true;
-      /** The body, at most `maxBytes` long. */
-      readonly bytes: ArrayBuffer;
-      /** The media type the site declared (lowercase, no parameters). */
-      readonly type: string;
-      /** The address finally fetched, after any redirects. */
-      readonly url: string;
-      /** Whether the body was longer than `maxBytes` and was cut off. */
-      readonly truncated: boolean;
-    }
-  | ({ readonly ok: false } & FetchFailure);
 
 /** How many separate pieces a body may arrive in (a body dribbled byte by byte is turned away). */
 const MAX_CHUNKS = 4096;
@@ -248,7 +126,8 @@ async function fetchHop(
   if (!isPublicWebUrl(url)) {
     return refuse({ reason: 'blocked' });
   }
-  const fetcher = options.fetcher ?? realFetch;
+  const fetcher: SafeFetcher =
+    options.fetcher ?? (async (target, init) => fetch(target, init));
   const response = await fetcher(url, {
     method: options.method ?? 'GET',
     headers: {

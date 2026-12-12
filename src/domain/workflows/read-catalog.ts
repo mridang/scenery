@@ -68,6 +68,9 @@ function castNames(raw: string | null): string[] {
  * @public
  */
 export class ReadCatalog {
+  /**
+   * @param reader - Supplies the raw catalog rows and counts.
+   */
   public constructor(private readonly reader: CatalogReader) {}
 
   /** Production factory: bind the service to a live database. */
