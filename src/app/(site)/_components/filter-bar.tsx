@@ -1,9 +1,9 @@
 import Link from 'next/link';
 
 import { Popover } from '@/lib/ui';
-import { languageLabel } from '@/domain/catalog/language';
+import { CatalogLanguage } from '@/domain/workflows';
 import { buildQuery } from '../_lib/format';
-import type { LangCount, PageViewOptions } from '@/domain/catalog';
+import type { LangCount, PageViewOptions } from '@/domain/workflows';
 
 const PILL_GROUP =
   'inline-flex items-center gap-[2px] rounded-[10px] bg-white/5 p-[4px]';
@@ -202,7 +202,7 @@ function LanguageDropdown({
         {ordered.map((langCount) => (
           <Link
             key={langCount.code}
-            title={languageLabel(langCount.code)}
+            title={new CatalogLanguage().languageLabel(langCount.code)}
             href={`/${buildQuery({ lang: langCount.code, sort: opts.pageSort, view: opts.view, status: opts.status, layout: opts.layout, q: opts.q })}`}
             className={`flex items-center justify-between rounded-md px-3 py-2 text-[12.5px] hover:bg-white/5 ${current === langCount.code ? 'text-white' : 'text-[#d4d4d8]'}`}
           >

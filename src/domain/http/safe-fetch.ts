@@ -257,8 +257,6 @@ async function fetchHop(
       'User-Agent': options.userAgent ?? DEFAULT_USER_AGENT,
     },
     body: options.body,
-    // Redirects are followed here, one at a time, so that every address we
-    // end up at has been checked.
     redirect: 'manual',
     signal,
     cf: options.edgeCache,

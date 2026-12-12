@@ -1,9 +1,9 @@
 /**
  * `DELETE /api/push/subscriptions/{id}`: forget a Web Push subscription. The
- * logic lives in the controller (`@/domain/push/controller`).
+ * logic lives in the controller (`../_controller`).
  */
 
-import { subscriptionsItem } from '@/domain/push/controller';
+import { subscriptionsItem } from '../_controller';
 
 export const dynamic = 'force-dynamic';
 

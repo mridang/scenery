@@ -1,5 +1,5 @@
 import { posterUrl } from '../_lib/tmdb-image';
-import type { ScoredMovie } from '@/domain/catalog';
+import type { ScoredMovie } from '@/domain/workflows';
 
 /**
  * Right-rail "what's next" list. These are the highest-scored movies the

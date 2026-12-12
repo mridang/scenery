@@ -1,17 +1,17 @@
-import { database } from '@/domain/db/client';
-import { CatalogService, parseViewOptions } from '@/domain/catalog';
-import { bestTrackers } from '@/domain/magnet';
+import { services } from '@/domain/services';
+import { ReadCatalog, ViewOptionsParser } from '@/domain/workflows';
+import { TrackerList } from '@/domain/adapters/torrents';
 import { genericTransport, withRetry } from '@/domain/transport';
 
 import { buildFeed } from './_lib/rss';
-import type { ScoredMovie } from '@/domain/catalog';
+import type { ScoredMovie } from '@/domain/workflows';
 import type { NextRequest } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   const url = request.nextUrl;
-  const { lang, sort, view } = parseViewOptions({
+  const { lang, sort, view } = new ViewOptionsParser().parseViewOptions({
     lang: url.searchParams.get('lang'),
     sort: url.searchParams.get('sort'),
     view: url.searchParams.get('view'),
@@ -29,9 +29,11 @@ export async function GET(request: NextRequest) {
       ? null
       : Math.max(0, Number(budgetGbRaw)) * 1_000_000_000;
 
-  const catalog = CatalogService.fromDatabase(database());
+  const catalog = ReadCatalog.fromDatabase(services().db);
   const { movies } = await catalog.view({ lang, sort, view });
-  const trackers = await bestTrackers(withRetry(genericTransport()));
+  const trackers = await new TrackerList().bestTrackers(
+    withRetry(genericTransport()),
+  );
 
   // In plan view, only emit movies that actually fit.
   const eligible: readonly ScoredMovie[] =

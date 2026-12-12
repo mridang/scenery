@@ -1,13 +1,13 @@
 import {
   BUDGET_BYTES,
-  CatalogService,
-  parsePageViewOptions,
-} from '@/domain/catalog';
-import { database } from '@/domain/db/client';
+  ReadCatalog,
+  ViewOptionsParser,
+} from '@/domain/workflows';
+import { services } from '@/domain/services';
 
 import { jsonLdText, landingJsonLd } from '@/domain/seo';
 
-import { SiteFooter, SiteHeader } from '@/domain/site/views';
+import { SiteFooter, SiteHeader } from '@/domain/views/site';
 
 import { ComingSoon } from './_components/coming-soon';
 import { FilterBar } from './_components/filter-bar';
@@ -16,7 +16,7 @@ import { MovieGrid } from './_components/movie-grid';
 import { PlanView } from './_components/plan-view';
 import { buildQuery } from './_lib/format';
 import { torrentState } from './_lib/movie-style';
-import type { ScoredMovie } from '@/domain/catalog';
+import type { ScoredMovie } from '@/domain/workflows';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,9 +36,9 @@ export default async function Home({
     page?: string;
   }>;
 }>) {
-  const opts = parsePageViewOptions(await searchParams);
+  const opts = new ViewOptionsParser().parsePageViewOptions(await searchParams);
 
-  const catalog = CatalogService.fromDatabase(database());
+  const catalog = ReadCatalog.fromDatabase(services().db);
   const [viewResult, langs, lastUpdate] = await Promise.all([
     catalog.view({ lang: opts.lang, sort: opts.sort, view: opts.view }),
     catalog.languageCounts(),
@@ -177,7 +177,7 @@ export default async function Home({
 /** Page-level status / search / 'rating' sort applied after the SQL fetch. */
 function applyPageFilters(
   movies: readonly ScoredMovie[],
-  opts: ReturnType<typeof parsePageViewOptions>,
+  opts: ReturnType<ViewOptionsParser['parsePageViewOptions']>,
 ): readonly ScoredMovie[] {
   const q = opts.q.toLowerCase();
   const filtered = movies.filter((movie) => {

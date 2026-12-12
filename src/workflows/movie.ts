@@ -1,17 +1,8 @@
 import { WorkflowEntrypoint } from 'cloudflare:workers';
 
-import { databaseFrom } from '@/domain/db/client';
+import { servicesOf } from '@/domain/services';
 import { errorContext } from '@/utils/tracing';
 
-import { OmdbEnricher } from '@/domain/omdb';
-import { lookupOneTorrent } from '@/domain/torrents';
-import { buildEnricher } from '@/domain/tmdb';
-import { defaultProviders } from '@/domain/torrents/lookup';
-import {
-  genericTransport,
-  proxyTransport,
-  withRetry,
-} from '@/domain/transport';
 import type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
 
 /**
@@ -57,12 +48,7 @@ export class MovieWorkflow extends WorkflowEntrypoint<
     });
     const { imdbId, slot = 0 } = event.payload;
     const retry = { retries: { limit: 3, delay: '10 seconds' } } as const;
-    const enricher = () =>
-      buildEnricher(
-        databaseFrom(this.env.DB),
-        this.env,
-        withRetry(genericTransport()),
-      );
+    const enricher = () => servicesOf(this.env).tmdb;
 
     // 1. Enrich the movie itself (/find + /movie credits — ~2 calls).
     const verdict = await step.do('enrich-movie', retry, async () =>
@@ -84,10 +70,7 @@ export class MovieWorkflow extends WorkflowEntrypoint<
       //    this single movie. One OMDB call, direct fetch — Worker IPs
       //    aren't blocked there.
       await step.do('enrich-omdb', retry, async () => ({
-        status: await new OmdbEnricher(databaseFrom(this.env.DB), {
-          apiKey: this.env.OMDB_API_KEY,
-          transport: withRetry(genericTransport()),
-        }).enrichOne(imdbId),
+        status: await servicesOf(this.env).omdb.enrichOne(imdbId),
       }));
     }
 
@@ -108,16 +91,10 @@ export class MovieWorkflow extends WorkflowEntrypoint<
     // 6. Look up the torrent for just this movie. Torrentio takes the
     //    direct egress (works fine from a Worker); apibay needs the
     //    proxied transport (blocks Worker IPs).
-    const torrent = await step.do('torrent', retry, async () =>
-      lookupOneTorrent(
-        databaseFrom(this.env.DB),
-        imdbId,
-        defaultProviders(
-          withRetry(proxyTransport(this.env.SCRAPINGANT_API_KEY)),
-          withRetry(genericTransport()),
-        ),
-      ),
-    );
+    const torrent = await step.do('torrent', retry, async () => {
+      const { torrents, torrentProviders } = servicesOf(this.env);
+      return torrents.lookupOne(imdbId, torrentProviders.forMovie());
+    });
 
     return { imdbId, verdict, torrent: torrent.status };
   }

@@ -1,5 +1,5 @@
 import { formatSize } from '@/domain/format';
-import { magnetPath } from '@/domain/magnet';
+import { Magnets } from '@/domain/modules/torrents';
 
 import { formatRuntime } from '../_lib/format';
 import {
@@ -11,7 +11,7 @@ import {
 import { posterUrl } from '../_lib/tmdb-image';
 
 import { RatingsRow } from './ratings';
-import type { ScoredMovie } from '@/domain/catalog';
+import type { ScoredMovie } from '@/domain/workflows';
 
 /** Compact "1.2 GB" / "640 MB"; null when the torrent has no measured size. */
 function fmtSizeShort(bytes: number | null): string | null {
@@ -68,7 +68,7 @@ export function MovieCardUniform({ movie }: UniformCardProps) {
   const qualityIcon = qualityIconPath(row.best_quality);
   const imdbHref = `https://www.imdb.com/title/${row.imdb_id}/`;
   const magnetHref = row.best_info_hash
-    ? magnetPath(row.best_info_hash, row.best_torrent_title)
+    ? new Magnets().magnetPath(row.best_info_hash, row.best_torrent_title)
     : null;
 
   return (
@@ -214,7 +214,7 @@ export function MovieCardMosaic({ movie, big = false }: MosaicCardProps) {
   const qualityIcon = qualityIconPath(row.best_quality);
   const imdbHref = `https://www.imdb.com/title/${row.imdb_id}/`;
   const magnetHref = row.best_info_hash
-    ? magnetPath(row.best_info_hash, row.best_torrent_title)
+    ? new Magnets().magnetPath(row.best_info_hash, row.best_torrent_title)
     : null;
 
   return (

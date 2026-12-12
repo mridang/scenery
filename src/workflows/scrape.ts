@@ -1,16 +1,9 @@
 import { WorkflowEntrypoint } from 'cloudflare:workers';
 
-import { databaseFrom } from '@/domain/db/client';
+import { servicesOf } from '@/domain/services';
+import { ReadPendingMovies, ScrapeSources } from '@/domain/workflows';
 import { errorContext } from '@/utils/tracing';
 
-import { ScrapeOrchestrator, ScrapingRepository } from '@/domain/scraping';
-import { buildSources } from '@/domain/scraping/sources';
-import { buildEnricher } from '@/domain/tmdb';
-import {
-  browserTransport,
-  genericTransport,
-  withRetry,
-} from '@/domain/transport';
 import type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
 
 /**
@@ -42,14 +35,11 @@ export class ScrapeWorkflow extends WorkflowEntrypoint<
       'job.name': 'scrape',
       'workflow.instance_id': event.instanceId,
     });
-    const sources = buildSources(
-      browserTransport(this.env.SCRAPINGANT_API_KEY),
-      'scrapingant-browser',
-    );
+    const sources = servicesOf(this.env).sources;
     const pageNumbers = event.payload.pageNumbers ?? [1];
     const slugs = event.payload.sourceSlug
       ? [event.payload.sourceSlug]
-      : Object.keys(sources);
+      : sources.slugs();
     const retry = { retries: { limit: 3, delay: '30 seconds' } } as const;
 
     // Every (source, page) is its own checkpointed `step.do`, run
@@ -66,11 +56,8 @@ export class ScrapeWorkflow extends WorkflowEntrypoint<
         `scrape:${slug}:${page}`,
         retry,
         async () => {
-          const orchestrator = new ScrapeOrchestrator(
-            new ScrapingRepository(databaseFrom(this.env.DB)),
-            sources,
-          );
-          const [pageResult] = await orchestrator.run({
+          const { sources: scraping, movies } = servicesOf(this.env);
+          const [pageResult] = await new ScrapeSources(scraping, movies).run({
             sourceSlug: slug,
             pageNumbers: [page],
           });
@@ -83,11 +70,7 @@ export class ScrapeWorkflow extends WorkflowEntrypoint<
 
     // Seed the genre dictionary once (idempotent, one TMDB call at most).
     await step.do('ensure-genres', retry, async () => {
-      await buildEnricher(
-        databaseFrom(this.env.DB),
-        this.env,
-        withRetry(genericTransport()),
-      ).ensureGenres();
+      await servicesOf(this.env).tmdb.ensureGenres();
       return { ok: true };
     });
 
@@ -95,11 +78,7 @@ export class ScrapeWorkflow extends WorkflowEntrypoint<
     // own MovieWorkflow instance. The instance id is the imdb id, so a
     // second dispatch for a movie already in flight is a harmless no-op.
     const pending = await step.do('list-pending', retry, async () =>
-      buildEnricher(
-        databaseFrom(this.env.DB),
-        this.env,
-        withRetry(genericTransport()),
-      ).listPendingMovieIds(40),
+      new ReadPendingMovies(servicesOf(this.env).db).read(40),
     );
 
     const dispatched = await pending.reduce<Promise<number>>(

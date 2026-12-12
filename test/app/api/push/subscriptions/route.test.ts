@@ -1,29 +1,33 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
-import { subscriptionId } from '@/domain/push/web/subscription-id';
+import { POST } from '@/app/api/push/subscriptions/route';
+import { SubscriptionIds } from '@/domain/modules/push';
+import { APP_MIGRATIONS } from '../../../../helpers/db/migrations';
+import {
+  installCloudflareContext,
+  sqliteD1,
+} from '../../../../helpers/db/sqlite-d1';
 import insecure from '../../../../fixtures/app-urls.json';
+import type { DatabaseSync } from 'node:sqlite';
 
-const store = new Map<string, { p256dh: string; auth: string }>();
-// eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/domain/db/client', () => ({
-  database: () => ({}),
-}));
-// eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/domain/push/repository', () => ({
-  PushSubscriptionRepository: class {
-    public async listAll() {
-      return Array.from(store.keys(), (endpoint) => ({ endpoint }));
-    }
-    public async has(endpoint: string) {
-      return store.has(endpoint);
-    }
-    public async upsert(r: { endpoint: string; p256dh: string; auth: string }) {
-      store.set(r.endpoint, { p256dh: r.p256dh, auth: r.auth });
-    }
-  },
-}));
+let raw: DatabaseSync;
+let restore: () => void = () => undefined;
 
-const { POST } = await import('@/app/api/push/subscriptions/route');
+/** The stored keys of an endpoint, if it is subscribed. */
+const stored = (
+  endpoint: string,
+): { p256dh: unknown; auth: unknown } | undefined => {
+  const row = raw
+    .prepare('SELECT p256dh, auth FROM push_subscriptions WHERE endpoint = ?')
+    .get(endpoint);
+  return row === undefined
+    ? undefined
+    : { p256dh: row['p256dh'], auth: row['auth'] };
+};
+const size = (): number =>
+  Number(
+    raw.prepare('SELECT COUNT(*) AS n FROM push_subscriptions').get()?.['n'],
+  );
 
 const ENDPOINT = 'https://push.test/abc';
 const GOOD = { endpoint: ENDPOINT, keys: { p256dh: 'p', auth: 'a' } };
@@ -35,18 +39,24 @@ const post = (body: unknown, type = 'application/json'): Request =>
     body: JSON.stringify(body),
   });
 
-beforeEach(() => store.clear());
+beforeEach(() => {
+  const made = sqliteD1(...APP_MIGRATIONS);
+  raw = made.raw;
+  restore = installCloudflareContext(made.d1, {});
+});
+
+afterEach(() => restore());
 
 describe('POST /api/push/subscriptions', () => {
   it('201s a new subscription with its Location and id', async () => {
     const res = await POST(post(GOOD));
-    const id = await subscriptionId(ENDPOINT);
+    const id = await new SubscriptionIds().subscriptionId(ENDPOINT);
     expect(res.status).toBe(201);
     expect(res.headers.get('location')).toBe(
       `https://x/api/push/subscriptions/${id}`,
     );
     expect(await res.json()).toEqual({ id });
-    expect(store.get(ENDPOINT)).toEqual({ p256dh: 'p', auth: 'a' });
+    expect(stored(ENDPOINT)).toEqual({ p256dh: 'p', auth: 'a' });
   });
 
   it('200s a subscription that was already registered, with the new keys', async () => {
@@ -55,7 +65,7 @@ describe('POST /api/push/subscriptions', () => {
       post({ endpoint: ENDPOINT, keys: { p256dh: 'p2', auth: 'a2' } }),
     );
     expect(res.status).toBe(200);
-    expect(store.get(ENDPOINT)).toEqual({ p256dh: 'p2', auth: 'a2' });
+    expect(stored(ENDPOINT)).toEqual({ p256dh: 'p2', auth: 'a2' });
   });
 
   it.each([
@@ -72,7 +82,7 @@ describe('POST /api/push/subscriptions', () => {
     expect(res.headers.get('content-type')).toBe('application/problem+json');
     const { errors } = await res.json<{ errors: string[] }>();
     expect(errors).toContain(error);
-    expect(store.size).toBe(0);
+    expect(size()).toBe(0);
   });
 
   it('415s for a body that is not JSON', async () => {

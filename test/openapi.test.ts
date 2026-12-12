@@ -1,13 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  jest,
-} from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { z } from 'zod';
 
 import { APP_MIGRATIONS } from './helpers/db/migrations';
@@ -234,11 +227,15 @@ function check(value: unknown, schema: Json, at = '$'): string[] {
   return errors;
 }
 
-const runOperation = jest.fn<
-  (request: unknown) => Promise<Record<string, unknown>>
->(async () => ({ done: true }));
-// eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/domain/operations/run', () => ({ runOperation }));
+/** A Workflow binding that starts an instance, or fails to. */
+const notifyWorkflow = (fails: boolean) => ({
+  create: async () => {
+    if (fails) {
+      throw new Error('boom');
+    }
+    return { id: 'inst-1', status: async () => ({ status: 'queued' }) };
+  },
+});
 
 /** The mounted handlers, by `METHOD /path`. */
 /** A route handler: the request and its optional route context; some answer synchronously. */
@@ -282,12 +279,11 @@ const ORIGIN = 'https://app.test';
 let restore: () => void;
 
 beforeEach(async () => {
-  runOperation.mockClear();
-  runOperation.mockResolvedValue({ done: true });
   const made = sqliteD1(...APP_MIGRATIONS);
   restore = installCloudflareContext(made.d1, {
     CRON_SECRET: SECRET,
     VAPID_PUBLIC_KEY: 'public-key',
+    NOTIFY_WORKFLOW: notifyWorkflow(false),
   });
 });
 
@@ -856,7 +852,11 @@ describe('documented statuses', () => {
   });
 
   it('answers a 201 operation even when the run fails', async () => {
-    runOperation.mockRejectedValue(new Error('boom'));
+    restore();
+    restore = installCloudflareContext(sqliteD1(...APP_MIGRATIONS).d1, {
+      CRON_SECRET: SECRET,
+      NOTIFY_WORKFLOW: notifyWorkflow(true),
+    });
     const res = await send(operationsPost({ type: 'push_trigger' }));
     expect(res.status).toBe(201);
     expect(await conforms('POST /api/operations', res)).toEqual([]);

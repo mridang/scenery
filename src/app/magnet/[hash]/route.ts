@@ -1,4 +1,5 @@
-import { bestTrackers, buildMagnet, isValidInfoHash } from '@/domain/magnet';
+import { TrackerList } from '@/domain/adapters/torrents';
+import { Magnets } from '@/domain/modules/torrents';
 import { ApiError } from '@/lib/api';
 import { genericTransport, withRetry } from '@/domain/transport';
 import type { NextRequest } from 'next/server';
@@ -19,17 +20,19 @@ export async function GET(
   ctx: { params: Promise<{ hash: string }> },
 ): Promise<Response> {
   const { hash } = await ctx.params;
-  if (!isValidInfoHash(hash)) {
+  if (!new Magnets().isValidInfoHash(hash)) {
     return ApiError.badRequest(
       'The info hash must be 40 hex characters.',
     ).toResponse();
   }
   const name = request.nextUrl.searchParams.get('dn');
-  const trackers = await bestTrackers(withRetry(genericTransport()));
+  const trackers = await new TrackerList().bestTrackers(
+    withRetry(genericTransport()),
+  );
   return new Response(null, {
     status: 302,
     headers: {
-      Location: buildMagnet(hash, name, trackers),
+      Location: new Magnets().buildMagnet(hash, name, trackers),
       'Cache-Control': 'no-store',
     },
   });
