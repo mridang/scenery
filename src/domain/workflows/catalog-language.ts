@@ -6,6 +6,10 @@
 
 import { languageName } from '@/domain/format';
 
+/**
+ * Names languages for the catalog filter, so the list shows "French" and
+ * not `fr` while the URL keeps the stable code.
+ */
 export class CatalogLanguage {
   /**
    * Human-readable name for a language code. `'all'` is the cross-language

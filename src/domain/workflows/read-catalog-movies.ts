@@ -24,6 +24,9 @@ import type { Database } from '@/domain/db/client';
 export class CatalogMovies {
   private readonly scoring = new CatalogScoreSql();
 
+  /**
+   * @param db - The D1 database the catalog is read from.
+   */
   public constructor(private readonly db: Database) {}
 
   /**

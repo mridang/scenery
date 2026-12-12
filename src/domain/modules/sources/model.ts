@@ -7,10 +7,12 @@
 
 /** Registered scrape sources (one provider class per slug). @public */
 export const SOURCE_SLUGS = ['scnsrc', 'ddlvalley'] as const;
+/** One of {@link SOURCE_SLUGS}. */
 export type SourceSlug = (typeof SOURCE_SLUGS)[number];
 
 /** Outcome of a single page fetch attempt. */
 export const FETCH_STATUSES = ['success', 'failed'] as const;
+/** One of {@link FETCH_STATUSES}. */
 export type FetchStatus = (typeof FETCH_STATUSES)[number];
 
 /**

@@ -28,6 +28,9 @@ export class CatalogQueries {
   private readonly movies: CatalogMovies;
   private readonly counts: CatalogCounts;
 
+  /**
+   * @param db - The D1 database both read models query.
+   */
   public constructor(db: Database) {
     this.movies = new CatalogMovies(db);
     this.counts = new CatalogCounts(db);

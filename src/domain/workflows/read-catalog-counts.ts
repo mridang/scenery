@@ -28,6 +28,9 @@ import type { Database } from '@/domain/db/client';
  * @public
  */
 export class CatalogCounts {
+  /**
+   * @param db - The D1 database the counts are read from.
+   */
   public constructor(private readonly db: Database) {}
 
   /**

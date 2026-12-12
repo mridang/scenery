@@ -17,6 +17,9 @@ import type { Database } from '@/lib/cloudflare';
  * @public
  */
 export class MovieRepository implements MoviesStore {
+  /**
+   * @param db - The D1 database holding films and releases.
+   */
   public constructor(private readonly db: Database) {}
 
   /**

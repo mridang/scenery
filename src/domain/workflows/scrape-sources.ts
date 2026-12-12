@@ -17,7 +17,16 @@ export interface ScrapeRequest {
   readonly pageNumbers: readonly number[];
 }
 
+/**
+ * The scrape workflow: fetch listing pages from one source and hand each
+ * film they name to the movies module. Pages are attempted in order and one
+ * page failing never stops the next; each page's outcome is returned.
+ */
 export class ScrapeSources {
+  /**
+   * @param sources - Fetches a page and records the attempt.
+   * @param movies - Records each release the page lists.
+   */
   constructor(
     private readonly sources: Pick<SourcesService, 'scrapePage'>,
     private readonly movies: Pick<MoviesService, 'recordRelease'>,
@@ -39,10 +48,13 @@ export class ScrapeSources {
           pageNumber,
         );
         const now = new Date().toISOString();
-        // eslint-disable-next-line functional/no-loop-statements -- releases are recorded one at a time, in order
-        for (const release of scraped.releases) {
-          await this.movies.recordRelease(scraped.sourceId, release, now);
-        }
+        await scraped.releases.reduce<Promise<void>>(
+          async (previous, release) => {
+            await previous;
+            await this.movies.recordRelease(scraped.sourceId, release, now);
+          },
+          Promise.resolve(),
+        );
         return [...done, scraped.result];
       },
       Promise.resolve([]),

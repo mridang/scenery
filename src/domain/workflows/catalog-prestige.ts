@@ -49,6 +49,10 @@ export const PRESTIGE_LABELS: PrestigeNames = {
 export const PRESTIGE_IDS: readonly number[] =
   Object.keys(PRESTIGE_LABELS).map(Number);
 
+/**
+ * Turns the studio ids a catalog row matched into the prestige labels shown
+ * on its card, so the SQL stays numeric and the display names live here.
+ */
 export class PrestigeLabels {
   /**
    * Map the prestige-studio ids a row matched (a JSON array string the

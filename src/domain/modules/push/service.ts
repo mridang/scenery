@@ -18,6 +18,10 @@ import type { PushSender, PushSubscriptionStore } from './ports';
 
 /** Keeps the subscriptions and sends to them, pruning the ones the push service says are gone. */
 export class PushService {
+  /**
+   * @param store - Where subscriptions are kept.
+   * @param sender - Delivers one notification to one subscription.
+   */
   public constructor(
     private readonly store: PushSubscriptionStore,
     private readonly sender: PushSender,

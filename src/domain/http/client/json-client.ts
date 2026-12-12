@@ -22,6 +22,10 @@ export interface JsonRequest {
 
 /** Sends JSON requests to one base URL and decodes responses with Zod. @public */
 export class JsonClient {
+  /**
+   * @param baseUrl - Prefix every request path is appended to.
+   * @param fetcher - The fetch to use; tests pass a stub.
+   */
   public constructor(
     private readonly baseUrl: string,
     private readonly fetcher: typeof fetch = globalThis.fetch,

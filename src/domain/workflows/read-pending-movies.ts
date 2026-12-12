@@ -12,7 +12,14 @@ import { eq, isNull, or } from 'drizzle-orm';
 import { movies, tmdbMovies } from '@/domain/db/schema';
 import type { Database } from '@/lib/cloudflare';
 
+/**
+ * Finds the films the TMDB enrichment step still owes work on, so a run can
+ * resume where an earlier, interrupted run stopped.
+ */
 export class ReadPendingMovies {
+  /**
+   * @param db - The D1 database; this read model queries it directly.
+   */
   constructor(private readonly db: Database) {}
 
   /**

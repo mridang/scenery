@@ -16,7 +16,6 @@
 export { ScrapeSources } from './scrape-sources';
 export type { ScrapeRequest } from './scrape-sources';
 export { RunOperation } from './run-operation';
-export type { NotifyTrigger, OperationDeps } from './run-operation';
 export {
   DEFAULT_OMDB_LIMIT,
   MAX_BACKFILL_PAGES,
@@ -25,6 +24,8 @@ export {
   PIPELINE_STEPS,
 } from './run-operation-types';
 export type {
+  NotifyTrigger,
+  OperationDeps,
   OperationRequest,
   PipelineRunParameters,
   PipelineStep,

@@ -14,6 +14,9 @@ import type { OperationRow, OperationsStore } from './ports';
  * @public
  */
 export class OperationsService {
+  /**
+   * @param repository - Where operation records are kept.
+   */
   public constructor(private readonly repository: OperationsStore) {}
 
   /** Logs an operation as running; call once, before the work begins. */

@@ -16,6 +16,9 @@ import type { PushSubscriptionStore } from './ports';
 
 /** The D1 implementation of {@link PushSubscriptionStore}: every read and write of `push_subscriptions` goes through here. */
 export class PushSubscriptionRepository implements PushSubscriptionStore {
+  /**
+   * @param db - The D1 database the subscriptions live in.
+   */
   public constructor(private readonly db: Database) {}
 
   /**
@@ -90,13 +93,13 @@ export class PushSubscriptionRepository implements PushSubscriptionStore {
       .select({ endpoint: pushSubscriptions.endpoint })
       .from(pushSubscriptions)
       .where(isNull(pushSubscriptions.id));
-    // eslint-disable-next-line functional/no-loop-statements -- each legacy row is backfilled in order, one write at a time
-    for (const { endpoint } of legacy) {
+    await legacy.reduce<Promise<void>>(async (previous, { endpoint }) => {
+      await previous;
       await this.db
         .update(pushSubscriptions)
         .set({ id: await new SubscriptionIds().subscriptionId(endpoint) })
         .where(eq(pushSubscriptions.endpoint, endpoint));
-    }
+    }, Promise.resolve());
     const match = await new SubscriptionIds().endpointForId(
       legacy.map((row) => row.endpoint),
       id,

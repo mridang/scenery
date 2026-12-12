@@ -15,6 +15,10 @@ import type { SourcesRepository } from './repository';
  * @public
  */
 export class SourcesService {
+  /**
+   * @param repo - Where pages and fetch attempts are recorded.
+   * @param sources - The scrape adapters, keyed by source slug.
+   */
   public constructor(
     private readonly repo: SourcesRepository,
     private readonly sources: Readonly<Record<string, Source>>,

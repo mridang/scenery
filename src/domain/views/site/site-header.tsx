@@ -43,7 +43,6 @@ export function SiteHeader({
   return (
     <header className="sticky top-0 z-30 border-b border-transparent bg-[rgba(31,31,34,0.86)] backdrop-blur-xl">
       <div className="relative flex w-full items-center justify-between gap-6 p-4 sm:px-7 2xl:px-12">
-        {/* Left: brand + nav */}
         <div className="flex items-center gap-6 sm:gap-[38px]">
           <Logo />
           <nav className="hidden items-center gap-[30px] sm:flex">
@@ -59,7 +58,6 @@ export function SiteHeader({
           </nav>
         </div>
 
-        {/* Right: search + maintenance kebab + freshness bell */}
         <div className="flex items-center gap-3 sm:gap-[22px]">
           <form
             action="/"

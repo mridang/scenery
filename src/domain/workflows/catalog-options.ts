@@ -28,6 +28,10 @@ export interface RawViewParams {
   readonly page?: string | null;
 }
 
+/**
+ * Reads the catalog query string into safe, defaulted options. The home page
+ * and the RSS feed share it so the same URL means the same query in both.
+ */
 export class ViewOptionsParser {
   /**
    * Normalise and validate the SQL-relevant catalog query parameters shared

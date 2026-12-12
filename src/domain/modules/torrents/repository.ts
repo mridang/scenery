@@ -38,8 +38,8 @@ export class TorrentRepository {
     const now = new Date().toISOString();
     const { provider, result } = resolved;
     if (result.status === 'success') {
-      // eslint-disable-next-line functional/no-loop-statements -- torrents are written one at a time, in order
-      for (const torrent of result.torrents) {
+      await result.torrents.reduce<Promise<void>>(async (previous, torrent) => {
+        await previous;
         await this.db
           .insert(torrents)
           .values({
@@ -69,7 +69,7 @@ export class TorrentRepository {
               fetched_at: now,
             },
           });
-      }
+      }, Promise.resolve());
     }
     await this.upsertLookup(imdbId, provider, result, now);
   }

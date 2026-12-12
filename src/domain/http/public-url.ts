@@ -47,7 +47,6 @@ export function isPublicWebUrl(value: string): boolean {
   if (url.username || url.password) {
     return false;
   }
-  // `localhost.` is the same host as `localhost`.
   const host = url.hostname.toLowerCase().replace(TRAILING_DOT, '');
   return !(
     !host.includes('.') ||

@@ -47,6 +47,10 @@ export interface WebPushSenderOptions {
  * subscriptions. It satisfies the push module's {@link PushSender} port.
  */
 export class WebPushSender implements PushSender {
+  /**
+   * @param vapid - The sender identity: subject and key pair.
+   * @param options - Optional transport overrides, mainly for tests.
+   */
   public constructor(
     private readonly vapid: VapidConfig,
     private readonly options: WebPushSenderOptions = {},
