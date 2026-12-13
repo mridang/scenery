@@ -46,7 +46,6 @@ export default async function Home({
   ]);
 
   // Async Server Component rendered once per request, so reading the wall clock here is deterministic for the render.
-  // eslint-disable-next-line react-hooks/purity -- async Server Component rendered per request, so reading the clock is the intent; the rule targets client components and has no server-component exemption
   const nowMs = Date.now();
 
   const feedHref = `/feed.xml?${new URLSearchParams({
@@ -66,11 +65,9 @@ export default async function Home({
   if (opts.view === 'plan') {
     return (
       <>
-        <script
-          type="application/ld+json"
-          // eslint-disable-next-line react/no-danger -- JSON-LD from our own data, escaped by jsonLdText
-          dangerouslySetInnerHTML={{ __html: jsonLdText(landingJsonLd()) }}
-        />
+        <script type="application/ld+json">
+          {jsonLdText(landingJsonLd())}
+        </script>
         <SiteHeader
           lastUpdate={lastUpdate}
           nowMs={nowMs}
@@ -108,11 +105,7 @@ export default async function Home({
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        // eslint-disable-next-line react/no-danger -- JSON-LD from our own data, escaped by jsonLdText
-        dangerouslySetInnerHTML={{ __html: jsonLdText(landingJsonLd()) }}
-      />
+      <script type="application/ld+json">{jsonLdText(landingJsonLd())}</script>
       <SiteHeader
         lastUpdate={lastUpdate}
         nowMs={nowMs}

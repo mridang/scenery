@@ -1,50 +1,38 @@
-import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals';
+import { beforeAll, describe, expect, it } from '@jest/globals';
 import { NextRequest } from 'next/server';
 import { databaseFrom } from '@/domain/db/client';
+import { MovieRepository } from '@/domain/modules/movies';
+import { FeedController } from '@/app/feed.xml/_controller';
 
 import { APP_MIGRATIONS } from '../../helpers/db/migrations';
-import { installCloudflareContext, sqliteD1 } from '../../helpers/db/sqlite-d1';
+import { sqliteD1 } from '../../helpers/db/sqlite-d1';
 
 let d1: D1Database;
-let restore: (() => void) | undefined;
 
-beforeAll(async () => {
-  const made = sqliteD1(...APP_MIGRATIONS);
-  d1 = made.d1;
-  // The route reads the binding from the request context; install a real one
-  // over the seeded database so `database()` resolves to it.
-  restore = installCloudflareContext(d1);
+/** Keeps the feed hermetic: the tracker fetch answers 500, so the static tracker list is used. */
+const offlineTransport: typeof fetch = async () =>
+  new Response('', { status: 500 });
+
+beforeAll(() => {
+  d1 = sqliteD1(...APP_MIGRATIONS).d1;
 });
-
-afterAll(() => {
-  restore?.();
-});
-
-// Keep the feed hermetic: bestTrackers is handed a stub transport that never touches the network, so it falls back to the static tracker list.
-// eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/domain/transport', () => {
-  const stubFetch: typeof fetch = async () => new Response('', { status: 500 });
-  return {
-    genericTransport: () => stubFetch,
-    scrapingAntTransport: () => stubFetch,
-    browserTransport: () => stubFetch,
-    proxyTransport: () => stubFetch,
-    withRetry: (t: typeof fetch) => t,
-    isRetryableStatus: () => false,
-  };
-});
-
-const { MovieRepository } = await import('@/domain/modules/movies');
-const { GET } = await import('@/app/feed.xml/route');
 
 function req(url: string): NextRequest {
   return new NextRequest(url);
 }
 
+/** The feed controller reading the seeded database, with the offline tracker fetch. */
+async function get(url: string): Promise<Response> {
+  return new FeedController({
+    db: databaseFrom(d1),
+    transport: offlineTransport,
+  }).handle(req(url));
+}
+
 describe('GET /feed.xml', () => {
   // Runs first against the freshly-migrated, empty database.
   it('returns a valid (item-less) RSS document when the catalog is empty', async () => {
-    const res = await GET(req('https://x/feed.xml?sort=date'));
+    const res = await get('https://x/feed.xml?sort=date');
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toBe(
       'application/rss+xml; charset=utf-8',
@@ -79,7 +67,7 @@ describe('GET /feed.xml', () => {
 
     // lang=all skips the original_language filter so a release without a
     // TMDB row (NULL language) still surfaces in the feed.
-    const res = await GET(req('https://x/feed.xml?sort=date&lang=all'));
+    const res = await get('https://x/feed.xml?sort=date&lang=all');
     expect(res.status).toBe(200);
     const body = await res.text();
     expect(body).toContain('<rss');

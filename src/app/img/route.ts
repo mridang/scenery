@@ -14,9 +14,10 @@ import {
   access,
   imageCache,
   imagesBinding,
-  ImageService,
   runInBackground,
 } from '@/domain/images/server';
+
+import { ImageController } from './_controller';
 
 /**
  * `GET /img?url=…&w=…`: the picture at `url`, scaled to the nearest
@@ -27,11 +28,10 @@ import {
  * and 502 when its site fails. Errors are short plain text that no cache keeps.
  */
 export async function GET(request: Request): Promise<Response> {
-  const service = new ImageService({
+  return new ImageController({
     access,
     cache: imageCache(),
     images: imagesBinding(),
     background: runInBackground,
-  });
-  return service.serve(request);
+  }).handle(request);
 }

@@ -85,7 +85,6 @@ async function loadWorker(options: {
       return new Response('from the network');
     },
   });
-  // eslint-disable-next-line sonarjs/code-eval -- test fixture: loads the repository's own public/sw.js into a sandboxed vm context
   new vm.Script(
     await readFile(path.join(process.cwd(), 'public/sw.js'), 'utf8'),
   ).runInContext(context);

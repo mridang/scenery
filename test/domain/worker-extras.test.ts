@@ -4,7 +4,6 @@ import { installFakeTracing } from '../helpers/tracing';
 
 const tracing = installFakeTracing();
 
-// eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
 jest.unstable_mockModule('@/workflows', () => ({
   ScrapeWorkflow: class ScrapeWorkflow {},
   MovieWorkflow: class MovieWorkflow {},
@@ -36,7 +35,6 @@ async function fire(cron: string, env: Record<string, unknown>) {
       pending.push(promise);
     },
   };
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the scheduled handler needs a ScheduledController, the Worker env and an ExecutionContext, and the test supplies only the cron, the bindings it reads and waitUntil
   await Reflect.apply(extraHandlers.scheduled as never, undefined, [
     { cron },
     env,

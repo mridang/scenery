@@ -101,15 +101,14 @@ export function buildFeed(channel: FeedChannel): string {
     feedLinks: { rss: channel.selfHref },
   });
 
-  // eslint-disable-next-line functional/no-loop-statements -- the feed library is filled by calling addItem once per movie
-  for (const movie of channel.items) {
+  channel.items.reduce((acc, movie) => {
     const row = movie.row;
     const title = row.tmdb_title ?? row.latest_release_title ?? row.imdb_id;
     const year = row.tmdb_year ? ` (${row.tmdb_year})` : '';
     const releaseMs = row.latest_release_at
       ? Date.parse(row.latest_release_at)
       : Number.NaN;
-    feed.addItem({
+    acc.addItem({
       title: `${title}${year} — ${formatRating(movie.score)}`,
       id: row.best_info_hash
         ? `${row.imdb_id}:${row.best_info_hash}`
@@ -131,7 +130,8 @@ export function buildFeed(channel: FeedChannel): string {
           }
         : {}),
     });
-  }
+    return acc;
+  }, feed);
 
   return feed.rss2();
 }

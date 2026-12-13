@@ -63,7 +63,6 @@ describe('requestPage', () => {
 
   it('stringifies non-Error throws', async () => {
     const transport: typeof fetch = async () => {
-      // eslint-disable-next-line @typescript-eslint/only-throw-error -- the test checks that a thrown non-Error value is stringified
       throw 'boom';
     };
 
