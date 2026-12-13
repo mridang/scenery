@@ -5,6 +5,7 @@ import { servicesFor } from '@/domain/services';
 import { APP_MIGRATIONS } from '../helpers/db/migrations';
 import { sqliteD1 } from '../helpers/db/sqlite-d1';
 
+// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- an env with no keys is the point of the test
 const NO_KEYS = {} as CloudflareEnv;
 
 const build = (): ReturnType<typeof servicesFor> =>
