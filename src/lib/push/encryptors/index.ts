@@ -13,7 +13,12 @@
  * can pass fixed values.
  *
  * ```ts
- * import { *   Aes128GcmEncryptor, *   Hkdf, *   WebCryptoKeyPairSource, *   WebCryptoRandomSource, * } from '@/lib/push';
+ * import {
+ *   Aes128GcmEncryptor,
+ *   Hkdf,
+ *   WebCryptoKeyPairSource,
+ *   WebCryptoRandomSource,
+ * } from '@/lib/push';
  *
  * const encryptor = new Aes128GcmEncryptor(
  *   new WebCryptoRandomSource(),
