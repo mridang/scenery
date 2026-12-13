@@ -1,25 +1,12 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it } from '@jest/globals';
 
 import { NextRequest } from 'next/server';
 import { TrackerList } from '@/domain/adapters/torrents';
+import { MagnetController } from '@/app/magnet/[hash]/_controller';
 
-// The endpoint reaches the network via the transport layer; stub the
-// whole transport module so new TrackerList().bestTrackers() reads a controlled body
-// instead of hitting cf.trackerslist.com.
+/** A tracker list stub: the live fetch answers this body instead of the network. */
 const fakeFetch: typeof fetch = async () =>
   new Response('udp://test-tracker:1337/announce\n');
-
-// eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/domain/transport', () => ({
-  genericTransport: () => fakeFetch,
-  scrapingAntTransport: () => fakeFetch,
-  browserTransport: () => fakeFetch,
-  proxyTransport: () => fakeFetch,
-  withRetry: (f: typeof fetch) => f,
-  isRetryableStatus: () => false,
-}));
-
-const { GET } = await import('@/app/magnet/[hash]/route');
 
 const VALID = 'a'.repeat(40);
 
@@ -33,11 +20,22 @@ function ctx(hash: string): MagnetContext {
   return { params: Promise.resolve({ hash }) };
 }
 
+/** The controller, reading trackers through the stub. */
+async function get(
+  request: NextRequest,
+  context: MagnetContext,
+): Promise<Response> {
+  return new MagnetController({ transport: fakeFetch }).handle(
+    request,
+    context,
+  );
+}
+
 describe('GET /magnet/[hash]', () => {
   beforeEach(() => new TrackerList().resetTrackerCache());
 
   it('rejects an invalid info hash with 400', async () => {
-    const res = await GET(
+    const res = await get(
       req('https://x/magnet/not-a-hash'),
       ctx('not-a-hash'),
     );
@@ -46,7 +44,7 @@ describe('GET /magnet/[hash]', () => {
   });
 
   it('302-redirects a valid hash to a magnet URI with live trackers', async () => {
-    const res = await GET(req(`https://x/magnet/${VALID}`), ctx(VALID));
+    const res = await get(req(`https://x/magnet/${VALID}`), ctx(VALID));
     expect(res.status).toBe(302);
     const loc = res.headers.get('location') ?? '';
     expect(loc.startsWith(`magnet:?xt=urn:btih:${VALID}`)).toBe(true);
@@ -55,7 +53,7 @@ describe('GET /magnet/[hash]', () => {
   });
 
   it('includes an encoded display name from ?dn', async () => {
-    const res = await GET(
+    const res = await get(
       req(`https://x/magnet/${VALID}?dn=My%20Movie`),
       ctx(VALID),
     );

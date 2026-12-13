@@ -1,22 +1,18 @@
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  jest,
-} from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import {
   ALLOWED_HOSTS,
   ALLOWED_WIDTHS,
   DEFAULT_WIDTH,
 } from '@/domain/images/site';
+import { ImageController } from '@/app/img/_controller';
+import type { ImageCache } from '@/domain/images/service';
+import type { ImagesLike } from '@/domain/images/proxy';
 
 const IMMUTABLE_CACHE_CONTROL =
   /^public, max-age=\d+, s-maxage=\d+, immutable$/u;
 
-/** What the mocked access rules answer. */
+/** What the access rules answer. */
 interface AccessRules {
   signed: boolean;
   allowed: boolean;
@@ -27,34 +23,37 @@ const rules: AccessRules = {
   allowed: true,
 };
 
-// eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
-jest.unstable_mockModule('@/domain/images/access', () => ({
+/** The app's access rules, as the controller is given them. */
+const access = {
   authenticate: async () => rules.refusal,
-  signatureFor: () => undefined,
-  signatureValid: () => rules.signed,
+  signatureValid: async () => rules.signed,
   mayFetch: async () => rules.allowed,
-}));
-
-/** The Cloudflare bindings the mocked context carries, and the work it was asked to finish later. */
-const context = {
-  env: {} as Record<string, unknown>,
-  waiting: [] as Promise<unknown>[],
 };
 
-jest.unstable_mockModule('@opennextjs/cloudflare', () => ({
-  getCloudflareContext: () => ({
-    env: context.env,
-    ctx: { waitUntil: (work: Promise<unknown>) => context.waiting.push(work) },
-  }),
-}));
+/** The Images binding and the edge cache a test may give the controller. */
+interface StandIns {
+  images?: ImagesLike;
+  cache?: ImageCache;
+}
+/** The work the controller asked to finish after the response. */
+let waiting: Promise<unknown>[] = [];
 
-const { GET } = await import('@/app/img/route');
+/** A controller built from the stand-ins the test gives it. */
+function controller(standIns: StandIns = {}): ImageController {
+  return new ImageController({
+    access,
+    cache: standIns.cache,
+    images: standIns.images,
+    background: (work) => {
+      waiting.push(work);
+    },
+  });
+}
 
 const PHOTO = `https://${ALLOWED_HOSTS?.[0] ?? 'photos.example.org'}/soup.jpg`;
 const WIDTH = ALLOWED_WIDTHS[0] ?? DEFAULT_WIDTH;
 
 const realFetch = globalThis.fetch;
-const realCaches: unknown = globalThis.caches;
 let fetched: string[];
 
 /** Make every fetch answer with a fresh response from `respond`. */
@@ -72,8 +71,12 @@ const jpeg = () =>
   });
 
 /** A request for a picture. */
-const ask = async (url = PHOTO, width: string | number = WIDTH) =>
-  GET(
+const ask = async (
+  url = PHOTO,
+  width: string | number = WIDTH,
+  standIns: StandIns = {},
+) =>
+  controller(standIns).handle(
     new Request(
       `https://app.test/img?url=${encodeURIComponent(url)}&w=${width}`,
     ),
@@ -83,16 +86,13 @@ beforeEach(() => {
   rules.signed = true;
   rules.allowed = true;
   delete rules.refusal;
-  context.env = {};
-  context.waiting = [];
+  waiting = [];
   fetched = [];
   serving(jpeg);
-  Reflect.set(globalThis, 'caches', undefined);
 });
 
 afterEach(() => {
   globalThis.fetch = realFetch;
-  Reflect.set(globalThis, 'caches', realCaches);
 });
 
 describe('GET /img', () => {
@@ -135,7 +135,9 @@ describe('GET /img', () => {
     expect(insecure.status).toBe(400);
     const notImage = await ask('file:///etc/passwd');
     expect(notImage.status).toBe(400);
-    const noUrl = await GET(new Request('https://app.test/img?w=640'));
+    const noUrl = await controller().handle(
+      new Request('https://app.test/img?w=640'),
+    );
     expect(noUrl.status).toBe(400);
     expect(fetched).toEqual([]);
   });
@@ -157,7 +159,7 @@ describe('GET /img', () => {
 
   it('scales a large picture with the Images binding, to the snapped width, and sends WebP', async () => {
     const widths: number[] = [];
-    context.env['IMAGES'] = {
+    const images: ImagesLike = {
       input: () => ({
         transform: (options: { width: number }) => {
           widths.push(options.width);
@@ -175,7 +177,7 @@ describe('GET /img', () => {
           headers: { 'content-type': 'image/jpeg' },
         }),
     );
-    const res = await ask(PHOTO, 1);
+    const res = await ask(PHOTO, 1, { images });
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('image/webp');
     expect(widths).toEqual([Math.min(...ALLOWED_WIDTHS)]);
@@ -195,37 +197,35 @@ describe('GET /img', () => {
   });
 
   describe('with an edge cache', () => {
-    /** A cache that holds what it is given. */
-    function installCache(initial?: Response) {
+    /** A cache that holds what it is given, and the keys it was asked to store. */
+    function cacheHolding(initial?: Response) {
       const puts: string[] = [];
-      Reflect.set(globalThis, 'caches', {
-        default: {
-          match: async () => initial,
-          put: async (key: Request) => {
-            puts.push(key.url);
-          },
+      const cache: ImageCache = {
+        match: async () => initial,
+        put: async (key: Request) => {
+          puts.push(key.url);
         },
-      });
-      return puts;
+      };
+      return { cache, puts };
     }
 
     it('answers from the cache without fetching', async () => {
-      installCache(
+      const { cache } = cacheHolding(
         new Response('cached', {
           headers: { 'content-type': 'image/webp', etag: '"v1"' },
         }),
       );
-      const res = await ask();
+      const res = await ask(PHOTO, WIDTH, { cache });
       expect(res.status).toBe(200);
       expect(await res.text()).toBe('cached');
       expect(fetched).toEqual([]);
     });
 
     it('keeps a copy of a picture it fetched, after the response is sent', async () => {
-      const puts = installCache();
-      const res = await ask();
+      const { cache, puts } = cacheHolding();
+      const res = await ask(PHOTO, WIDTH, { cache });
       expect(res.status).toBe(200);
-      await Promise.all(context.waiting);
+      await Promise.all(waiting);
       expect(puts).toEqual([
         `https://images.invalid/${WIDTH}/${encodeURIComponent(PHOTO)}`,
       ]);

@@ -2,7 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 
 const attributes: Record<string, unknown> = {};
 
-// eslint-disable-next-line tslop/no-module-mocking -- the code under test imports this module directly, so only mocking the module can stand in for it
+// eslint-disable-next-line tslop/no-module-mocking -- the code under test imports cloudflare:workers directly, so only mocking the module can stand in for it
 jest.unstable_mockModule(
   'cloudflare:workers',
   () => ({
@@ -27,7 +27,7 @@ const { MovieWorkflow } = await import('@/workflows/movie');
 
 describe('MovieWorkflow error context', () => {
   it('names the job and the instance before any work', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the MovieWorkflow constructor takes the Worker's ExecutionContext and env, which this test never reads, so empty objects stand in
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the Workflow constructor takes the Worker's ExecutionContext and env, which this test never reads, so empty objects stand in
     const workflow = new MovieWorkflow({} as never, {} as never);
     const failing = {
       do: async () => {
@@ -42,7 +42,7 @@ describe('MovieWorkflow error context', () => {
           instanceId: 'run-7',
           workflowName: 'movie',
         },
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the step is a stand-in with a single `do` that always throws; the workflow is only run until its first step
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the step is a stand-in with a single do that always throws; the workflow is only run until its first step
         failing as never,
       ),
     ).catch(() => undefined);

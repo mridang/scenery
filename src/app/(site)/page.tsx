@@ -66,11 +66,9 @@ export default async function Home({
   if (opts.view === 'plan') {
     return (
       <>
-        <script
-          type="application/ld+json"
-          // eslint-disable-next-line react/no-danger -- JSON-LD from our own data, escaped by jsonLdText
-          dangerouslySetInnerHTML={{ __html: jsonLdText(landingJsonLd()) }}
-        />
+        <script type="application/ld+json">
+          {jsonLdText(landingJsonLd())}
+        </script>
         <SiteHeader
           lastUpdate={lastUpdate}
           nowMs={nowMs}
@@ -108,11 +106,7 @@ export default async function Home({
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        // eslint-disable-next-line react/no-danger -- JSON-LD from our own data, escaped by jsonLdText
-        dangerouslySetInnerHTML={{ __html: jsonLdText(landingJsonLd()) }}
-      />
+      <script type="application/ld+json">{jsonLdText(landingJsonLd())}</script>
       <SiteHeader
         lastUpdate={lastUpdate}
         nowMs={nowMs}

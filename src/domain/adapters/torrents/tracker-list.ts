@@ -24,8 +24,22 @@ export const FALLBACK_TRACKERS: readonly string[] = [
 const TRACKERS_URL = 'https://cf.trackerslist.com/best.txt';
 const TRACKERS_TTL_MS = 6 * 60 * 60 * 1000;
 
-// eslint-disable-next-line functional/no-let -- the memo lives for the life of the isolate
-let cache: { at: number; trackers: readonly string[] } | null = null;
+/** The per-isolate memo of the last successful fetch. */
+class TrackerMemo {
+  private entry: { at: number; trackers: readonly string[] } | null = null;
+
+  /** The remembered list, or `null` when none is stored. */
+  public get(): { at: number; trackers: readonly string[] } | null {
+    return this.entry;
+  }
+
+  /** Remembers a list fetched at `at`, replacing any earlier one. */
+  public set(entry: { at: number; trackers: readonly string[] } | null): void {
+    this.entry = entry;
+  }
+}
+
+const memo = new TrackerMemo();
 
 /**
  * Fetches the current list of good public trackers, from a Cloudflare-hosted
@@ -36,7 +50,7 @@ let cache: { at: number; trackers: readonly string[] } | null = null;
 export class TrackerList {
   /** Forget the remembered list. Exists so tests can start from a cold isolate. */
   public resetTrackerCache(): void {
-    cache = null;
+    memo.set(null);
   }
 
   /**
@@ -51,8 +65,9 @@ export class TrackerList {
     transport: typeof fetch,
   ): Promise<readonly string[]> {
     const now = Date.now();
-    if (cache !== null && now - cache.at < TRACKERS_TTL_MS) {
-      return cache.trackers;
+    const cached = memo.get();
+    if (cached !== null && now - cached.at < TRACKERS_TTL_MS) {
+      return cached.trackers;
     }
     try {
       const response = await transport(TRACKERS_URL);
@@ -67,8 +82,7 @@ export class TrackerList {
       if (trackers.length === 0) {
         throw new Error('tracker list empty');
       }
-      // eslint-disable-next-line require-atomic-updates -- a memo: the last write wins and any list is as good
-      cache = { at: now, trackers };
+      memo.set({ at: now, trackers });
       return trackers;
     } catch {
       return FALLBACK_TRACKERS;

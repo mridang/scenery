@@ -9,6 +9,8 @@ import type {
 } from '@/domain/http/capped-fetch-types';
 
 /** Options that accept anything small, with a short limit so the tests stay quick. */
+const realFetch = globalThis.fetch;
+
 const OPTIONS: CappedFetchOptions = {
   maxBytes: 100,
   timeoutMs: 2000,
@@ -233,7 +235,6 @@ describe('fetchCapped', () => {
   });
 
   it('uses the real fetch when no fetcher is given', async () => {
-    const real = globalThis.fetch;
     const calls: string[] = [];
     globalThis.fetch = async (input: RequestInfo | URL) => {
       calls.push(input instanceof Request ? input.url : String(input));
@@ -244,8 +245,7 @@ describe('fetchCapped', () => {
       expect(result.ok && new TextDecoder().decode(result.bytes)).toBe('real');
       expect(calls).toEqual(['https://a.com/real']);
     } finally {
-      // eslint-disable-next-line require-atomic-updates -- the test puts back the fetch it replaced, and nothing else assigns it meanwhile
-      globalThis.fetch = real;
+      globalThis.fetch = realFetch;
     }
   });
 });
