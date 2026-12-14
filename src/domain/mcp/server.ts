@@ -7,6 +7,7 @@
  */
 
 import { McpServer, fromJsonSchema } from '@modelcontextprotocol/server';
+import { CfWorkerJsonSchemaValidator } from '@modelcontextprotocol/server/validators/cf-worker';
 import { INSTRUCTIONS, SERVER_INFO } from './server-info';
 import { TOOLS } from './tools';
 import { APP_RESOURCES, RESOURCE_MIME_TYPE } from './ui-resources';
@@ -21,6 +22,7 @@ export type ToolRunner = (
 /** Builds the protocol server for one request. */
 export class McpServerFactory {
   readonly #runTool: ToolRunner;
+  readonly #validator = new CfWorkerJsonSchemaValidator();
 
   /**
    * Make the factory.
@@ -39,7 +41,7 @@ export class McpServerFactory {
   public create(): McpServer {
     const server = new McpServer(
       { ...SERVER_INFO },
-      { instructions: INSTRUCTIONS },
+      { instructions: INSTRUCTIONS, jsonSchemaValidator: this.#validator },
     );
     // eslint-disable-next-line functional/no-loop-statements -- the server is built by registering each tool in turn
     for (const tool of TOOLS) {
@@ -48,8 +50,8 @@ export class McpServerFactory {
         {
           title: tool.title,
           description: tool.description,
-          inputSchema: fromJsonSchema(tool.inputSchema),
-          outputSchema: fromJsonSchema(tool.outputSchema),
+          inputSchema: fromJsonSchema(tool.inputSchema, this.#validator),
+          outputSchema: fromJsonSchema(tool.outputSchema, this.#validator),
           annotations: tool.annotations,
           _meta: { ...tool.meta },
         },
