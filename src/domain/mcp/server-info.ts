@@ -5,10 +5,34 @@
  * when it connects.
  */
 
-import type { ServerInfo } from '@/lib/mcp';
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from '@/domain/site';
 
-/** The name and version the server reports. */
-export const SERVER_INFO: ServerInfo = { name: 'scenery', version: '0.1.0' };
+/**
+ * Icons for connector lists, as absolute HTTPS addresses on this site. The files
+ * are in `public/icons` and also back the web app manifest.
+ */
+const SERVER_ICONS = [
+  {
+    src: `${SITE_URL}/icons/icon-192.png`,
+    mimeType: 'image/png',
+    sizes: ['192x192'],
+  },
+  {
+    src: `${SITE_URL}/icons/icon-512.png`,
+    mimeType: 'image/png',
+    sizes: ['512x512'],
+  },
+] as const;
+
+/** The name, version and look this server reports about itself. */
+export const SERVER_INFO = {
+  name: SITE_NAME.toLowerCase(),
+  title: SITE_NAME,
+  version: '0.1.0',
+  description: SITE_DESCRIPTION,
+  websiteUrl: SITE_URL,
+  icons: SERVER_ICONS,
+} as const;
 
 /** The instructions an assistant reads when it connects. */
 export const INSTRUCTIONS =

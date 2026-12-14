@@ -40,7 +40,13 @@ export class McpServerFactory {
    */
   public create(): McpServer {
     const server = new McpServer(
-      { ...SERVER_INFO },
+      {
+        ...SERVER_INFO,
+        icons: SERVER_INFO.icons.map((icon) => ({
+          ...icon,
+          sizes: [...icon.sizes],
+        })),
+      },
       { instructions: INSTRUCTIONS, jsonSchemaValidator: this.#validator },
     );
     // eslint-disable-next-line functional/no-loop-statements -- the server is built by registering each tool in turn
