@@ -5,9 +5,9 @@
  * scores films by their people.
  */
 
-import { MovieCredits, PersonIds, RefreshSchedule } from './model';
+import { CriticMatch, MovieCredits, PersonIds, RefreshSchedule } from './model';
 import type { DueFilm, TmdbStatus } from './model';
-import type { PrestigeSource, TmdbApi } from './ports';
+import type { CriticSearchApi, PrestigeSource, TmdbApi } from './ports';
 import type { TmdbRepository } from './repository';
 
 /**
@@ -24,11 +24,13 @@ export class TmdbService {
    * @param client - Where TMDB's film data comes from.
    * @param repo - Where film rows are stored.
    * @param prestige - How much each person is worth when scoring films.
+   * @param critics - Where a missing critics score is looked for.
    */
   public constructor(
     private readonly client: TmdbApi,
     private readonly repo: TmdbRepository,
     private readonly prestige: PrestigeSource,
+    private readonly critics: CriticSearchApi,
   ) {}
 
   /**
@@ -104,6 +106,26 @@ export class TmdbService {
       film.imdbId,
       RefreshSchedule.next(new Date(), film.releaseDate, succeeded),
     );
+  }
+
+  /**
+   * Looks for the critics score of a film that has none: at most one search.
+   * A failed search leaves the row as it was, so the film's refresh does not
+   * depend on an unofficial source.
+   * @param imdbId - The film's IMDb id.
+   */
+  public async fillCriticScore(imdbId: string): Promise<void> {
+    const film = await this.repo.withoutCriticScore(imdbId);
+    if (!film) {
+      return;
+    }
+    const search = await this.critics.search(film.title);
+    const score = search.ok
+      ? CriticMatch.score(search.value, film.title, film.releaseYear)
+      : null;
+    if (score !== null) {
+      await this.repo.updateCriticScore(imdbId, score);
+    }
   }
 
   /**

@@ -8,7 +8,11 @@
  */
 
 import type { Result } from '@/domain/http/client';
-import type { TmdbFindResponse, TmdbMovieResponse } from './model';
+import type {
+  CriticSearch,
+  TmdbFindResponse,
+  TmdbMovieResponse,
+} from './model';
 
 /** The TMDB calls {@link TmdbService} makes. Every call reports failure as a `Result`, never by throwing. */
 export interface TmdbApi {
@@ -26,4 +30,10 @@ export interface TmdbApi {
 export interface PrestigeSource {
   /** Maps a TMDB person id to their score; people without a score are absent. */
   prestigeById: () => Promise<Map<number, number>>;
+}
+
+/** The title search that fills a critics score OMDb does not have. */
+export interface CriticSearchApi {
+  /** Searches films by title; failure is a `Result`, never a throw. */
+  search: (title: string) => Promise<Result<CriticSearch>>;
 }

@@ -67,8 +67,10 @@ class FakePrestige implements PrestigeSource {
     this.scores;
 }
 
+const NO_SEARCH = { search: async () => fail('unused') };
+
 const service = (api: TmdbApi, prestige = new FakePrestige()): TmdbService =>
-  new TmdbService(api, repo, prestige);
+  new TmdbService(api, repo, prestige, NO_SEARCH);
 
 const row = (imdbId: string): Record<string, unknown> | undefined =>
   raw.prepare('SELECT * FROM tmdb_movies WHERE imdb_id = ?').get(imdbId);
@@ -218,5 +220,38 @@ describe('TmdbService.refreshFigures', () => {
     const api = new FakeApi(fail('unused'), movie);
     expect(await service(api).refreshFigures(film)).toBe(answered);
     expect(row('tt1')).toMatchObject({ status: 'found', vote_count: votes });
+  });
+});
+
+describe('TmdbService.fillCriticScore', () => {
+  const hit = {
+    title: 'Heat',
+    releaseYear: 1995,
+    type: 'movie',
+    rottenTomatoes: { criticsScore: 84 },
+  };
+
+  it.each([
+    ['fills a missing score', null, ok({ hits: [hit] }), 84],
+    ['keeps a stored score', 10, ok({ hits: [hit] }), 10],
+    ['ignores a failed search', null, fail('http 500'), null],
+  ])('%s', async (_name, stored, answer, score) => {
+    await repo.upsertFoundMovie(
+      'tt1',
+      { id: 5, title: 'Heat', release_date: '1995-12-15' },
+      '{}',
+      '2026-06-01',
+    );
+    raw.prepare('UPDATE tmdb_movies SET rt_score = ?').run(stored);
+    const tmdb = new TmdbService(
+      new FakeApi(fail('unused')),
+      repo,
+      new FakePrestige(),
+      { search: async () => answer },
+    );
+
+    await tmdb.fillCriticScore('tt1');
+
+    expect(row('tt1')).toMatchObject({ rt_score: score });
   });
 });

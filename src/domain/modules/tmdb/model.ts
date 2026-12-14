@@ -231,3 +231,49 @@ export class RefreshSchedule {
     return now.getTime() >= released + 30 * day ? null : after(3);
   }
 }
+
+/** The part of a Rotten Tomatoes search answer that is read. */
+export const CriticSearchSchema = z.object({
+  hits: z.array(
+    z.object({
+      title: z.string(),
+      releaseYear: z.number().nullish(),
+      type: z.string().nullish(),
+      rottenTomatoes: z
+        .object({ criticsScore: z.number().nullish() })
+        .nullish(),
+    }),
+  ),
+});
+/** A parsed {@link CriticSearchSchema}. */
+export type CriticSearch = z.infer<typeof CriticSearchSchema> & ApiModel;
+
+/** Picks a film's critics score out of a title search. */
+export class CriticMatch {
+  /**
+   * The search is by text, so a hit only counts when it is a movie with the
+   * same title and release year, and it is the only such hit. A wrong score is
+   * worse than none.
+   * @returns The score, or null when no single hit matches or it has none.
+   */
+  public static score(
+    search: CriticSearch,
+    title: string,
+    releaseYear: number,
+  ): number | null {
+    const plain = (text: string): string =>
+      text
+        .normalize('NFKD')
+        .toLowerCase()
+        .replaceAll(/[^\p{L}\p{N}]/gu, '');
+    const same = search.hits.filter(
+      (hit) =>
+        hit.type === 'movie' &&
+        hit.releaseYear === releaseYear &&
+        plain(hit.title) === plain(title),
+    );
+    return same.length === 1
+      ? (same[0]?.rottenTomatoes?.criticsScore ?? null)
+      : null;
+  }
+}

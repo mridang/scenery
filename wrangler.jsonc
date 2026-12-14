@@ -129,6 +129,10 @@
     // VAPID public key — not a secret; the browser needs it to subscribe.
     "VAPID_PUBLIC_KEY": "BCr55yfhMisowNEJX1YOvwc6yTeVi5iv8D-zmMleYMby0nz0nDHsfo5h5EVN4UfZGl60dzr2pWfOWgf-dU5xgVQ",
     "VAPID_SUBJECT": "mailto:mridang.agarwalla@gmail.com",
+    // The search index rottentomatoes.com queries from the browser. Not a
+    // secret: the site sends both to every visitor.
+    "RT_SEARCH_APP_ID": "79FRDP12PN",
+    "RT_SEARCH_KEY": "bfbc7576e190ae51156d5dee2196e423",
   },
   // Worker secrets (set via `wrangler secret put`), not plaintext vars. A deploy
   // fails if one is missing, and only these names are typed and loaded from .env.

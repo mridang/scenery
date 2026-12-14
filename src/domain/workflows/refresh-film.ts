@@ -26,6 +26,8 @@ export class RefreshFilm {
   public async run(film: DueFilm): Promise<boolean> {
     const figures = await this.tmdb.refreshFigures(film);
     const scores = await this.omdb.refreshOne(film.imdbId);
+    // After OMDb, so the search runs only for a score OMDb did not give.
+    await this.tmdb.fillCriticScore(film.imdbId);
     await this.tmdb.scheduleRefresh(film, figures && scores);
     return figures && scores;
   }
