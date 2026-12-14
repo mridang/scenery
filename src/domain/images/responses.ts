@@ -88,7 +88,7 @@ export function imageHeaders(type: string, etag: string): Headers {
     'Content-Disposition': 'inline',
     'Content-Security-Policy': "default-src 'none'; sandbox",
     'X-Content-Type-Options': 'nosniff',
-    'Cross-Origin-Resource-Policy': 'same-site',
+    'Cross-Origin-Resource-Policy': 'cross-origin',
   });
 }
 

@@ -150,7 +150,7 @@ export const OPENAI_WIDGET_DOMAIN = SITE_URL;
 
 /** What ChatGPT tells the model when a view appears, so it does not repeat the content. */
 const WIDGET_DESCRIPTION =
-  'A Plumbline view is now showing on screen. Do not repeat its contents; invite the person to look at it or ask for changes.';
+  'A Scenery view is now showing on screen. Do not repeat its contents; invite the person to look at it or ask for changes.';
 
 /** The metadata a view's resource carries (on both its listing and its contents). */
 export interface ViewResourceMeta {
