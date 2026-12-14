@@ -48,6 +48,7 @@ The home page ranks everything top to bottom by score as a download queue, with 
 | `POST /api/push/subscriptions`, `DELETE /api/push/subscriptions/{id}` | Register (201, or 200 when known) and forget a Web Push subscription                                                            |
 | `/img`                                                                | Image proxy: scales and caches TMDB images (`?url=&w=`)                                                                         |
 | `/csp/reports`                                                        | Receives Content Security Policy violation reports                                                                              |
+| `POST /mcp` (and `GET`, `DELETE`, `OPTIONS`)                          | The MCP endpoint: `list_movies` and `get_movie`, with poster views. No sign-in; `GET` and `DELETE` answer 405                   |
 
 The REST contract is everything under `/api`, described by [`openapi.json`](openapi.json) (a test fails when it and the route files disagree); the other routes follow their own protocols. The security headers and the nonce-based Content Security Policy are added by the Worker itself (`src/lib/core/http`), not by Next.js.
 
