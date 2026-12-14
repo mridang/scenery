@@ -308,3 +308,11 @@ describe('view resource metadata', () => {
     }
   });
 });
+
+describe('view metadata', () => {
+  it('tells the host the view belongs to Scenery', () => {
+    expect(
+      VIEW_RESOURCE_META['openai/widgetDescription'].includes('A Scenery view'),
+    ).toBe(true);
+  });
+});
