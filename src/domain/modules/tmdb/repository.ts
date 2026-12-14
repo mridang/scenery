@@ -10,12 +10,17 @@
  * schema change.
  */
 
-import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 
-import { MovieCredits, PersonIds } from './model';
+import { MovieCredits, PersonIds, RefreshSchedule } from './model';
 import { tmdbMovies } from './schema';
 import type { Database } from '@/lib/cloudflare';
-import type { RatingsRecord, TmdbFindMovie, TmdbMovieResponse } from './model';
+import type {
+  DueFilm,
+  RatingsRecord,
+  TmdbFindMovie,
+  TmdbMovieResponse,
+} from './model';
 
 const FOUR_DIGIT_YEAR_PREFIX = /^\d{4}/u;
 
@@ -111,6 +116,11 @@ export class TmdbRepository {
       vote_count: movie.vote_count ?? null,
       raw_response: raw,
       fetched_at: now,
+      refresh_due_at: RefreshSchedule.next(
+        new Date(now),
+        movie.release_date ?? null,
+        true,
+      ),
     };
     await this.db
       .insert(tmdbMovies)
@@ -226,6 +236,81 @@ export class TmdbRepository {
       .where(eq(tmdbMovies.imdb_id, imdbId));
   }
 
+  /**
+   * The films due a refresh, the longest overdue first. The daily job reads it
+   * once; `tmdb_movies_refresh_due_idx` serves the filter and the order, so it
+   * reads only the rows it returns.
+   * @param nowIso - The current time as an ISO string.
+   * @param limit - The most films to return.
+   */
+  public async dueForRefresh(
+    nowIso: string,
+    limit: number,
+  ): Promise<readonly DueFilm[]> {
+    const rows = await this.db
+      .select({
+        imdbId: tmdbMovies.imdb_id,
+        tmdbId: tmdbMovies.tmdb_id,
+        releaseDate: tmdbMovies.release_date,
+      })
+      .from(tmdbMovies)
+      .where(
+        and(
+          // The literal lets SQLite match the partial index.
+          sql`${tmdbMovies.refresh_due_at} IS NOT NULL`,
+          lte(tmdbMovies.refresh_due_at, nowIso),
+        ),
+      )
+      .orderBy(tmdbMovies.refresh_due_at)
+      .limit(limit);
+    return rows.flatMap(({ tmdbId, ...row }) =>
+      tmdbId === null ? [] : [{ ...row, tmdbId }],
+    );
+  }
+
+  /**
+   * Stores the figures of a fresh `/movie` response. A figure TMDB leaves out,
+   * or a zero budget, revenue or runtime, keeps the stored value.
+   * @param imdbId - The film's IMDb id.
+   * @param movie - The parsed `/movie` response.
+   */
+  public async updateFigures(
+    imdbId: string,
+    movie: TmdbMovieResponse,
+  ): Promise<void> {
+    const figures = {
+      release_date: movie.release_date === '' ? undefined : movie.release_date,
+      popularity: movie.popularity,
+      vote_average: movie.vote_average,
+      vote_count: movie.vote_count,
+      runtime: movie.runtime === 0 ? undefined : (movie.runtime ?? undefined),
+      budget: movie.budget === 0 ? undefined : (movie.budget ?? undefined),
+      revenue: movie.revenue === 0 ? undefined : (movie.revenue ?? undefined),
+    };
+    // Drizzle refuses an update that sets nothing.
+    if (Object.values(figures).every((value) => value === undefined)) {
+      return;
+    }
+    await this.db
+      .update(tmdbMovies)
+      .set(figures)
+      .where(eq(tmdbMovies.imdb_id, imdbId));
+  }
+
+  /**
+   * @param imdbId - The film's IMDb id.
+   * @param dueAt - When to refresh it next, or null when it is finished.
+   */
+  public async scheduleRefresh(
+    imdbId: string,
+    dueAt: string | null,
+  ): Promise<void> {
+    await this.db
+      .update(tmdbMovies)
+      .set({ refresh_due_at: dueAt })
+      .where(eq(tmdbMovies.imdb_id, imdbId));
+  }
+
   /** Every person id credited on any found film. */
   public async referencedPeople(): Promise<Set<number>> {
     const rows = await this.movieTalentInputs();
@@ -310,6 +395,32 @@ export class OmdbRepository {
       )
       .limit(limit);
     return rows.map((row) => row.imdb_id);
+  }
+
+  /**
+   * Stores a later OMDb answer over an earlier one. A score the new answer
+   * lacks keeps its stored value, so a refresh never erases one.
+   * @param imdbId - The film's IMDb id.
+   * @param result - An answer in which OMDb knew the film.
+   * @param nowIso - The fetch time as an ISO string.
+   */
+  public async merge(
+    imdbId: string,
+    result: RatingsRecord,
+    nowIso: string,
+  ): Promise<void> {
+    await this.db
+      .update(tmdbMovies)
+      .set({
+        omdb_status: result.status,
+        omdb_fetched_at: nowIso,
+        omdb_raw: result.raw,
+        imdb_rating: result.ratings?.imdb_rating ?? undefined,
+        imdb_votes: result.ratings?.imdb_votes ?? undefined,
+        metacritic_score: result.ratings?.metacritic_score ?? undefined,
+        rt_score: result.ratings?.rt_score ?? undefined,
+      })
+      .where(eq(tmdbMovies.imdb_id, imdbId));
   }
 
   /**

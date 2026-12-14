@@ -27,6 +27,7 @@ export {
   TMDB_STATUSES,
   MovieCredits,
   PersonIds,
+  RefreshSchedule,
   TmdbFindMovieSchema,
   TmdbFindResponseSchema,
   TmdbCastEntrySchema,
@@ -36,6 +37,7 @@ export {
 } from './model';
 export type {
   CreditColumns,
+  DueFilm,
   RatingsRecord,
   TmdbStatus,
   TmdbFindMovie,

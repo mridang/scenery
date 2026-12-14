@@ -70,6 +70,10 @@ export type TmdbCompany = z.infer<typeof TmdbCompanySchema> & ApiModel;
 
 /** The subset of `/movie/{id}?append_to_response=credits` that gets stored. */
 export const TmdbMovieResponseSchema = z.object({
+  release_date: z.string().optional(),
+  popularity: z.number().optional(),
+  vote_average: z.number().optional(),
+  vote_count: z.number().optional(),
   runtime: z.number().nullable().optional(),
   budget: z.number().nullable().optional(),
   revenue: z.number().nullable().optional(),
@@ -191,4 +195,39 @@ export interface RatingsRecord {
     readonly rt_score: number | null;
   } | null;
   readonly raw: string;
+}
+
+/** A film whose scores and vote counts are due to be fetched again. */
+export interface DueFilm {
+  readonly imdbId: string;
+  readonly tmdbId: number;
+  readonly releaseDate: string | null;
+}
+
+/**
+ * When a film is asked for its figures again. They move most in the first
+ * weeks, so a film is refreshed until 30 days after its release and then left.
+ */
+export class RefreshSchedule {
+  /**
+   * @param now - The time of this attempt.
+   * @param releaseDate - The film's release date; a film without a readable one
+   * stays due, because a later answer can supply it.
+   * @param succeeded - Whether every source answered.
+   * @returns The ISO time of the next refresh, or null when the film is finished.
+   */
+  public static next(
+    now: Date,
+    releaseDate: string | null,
+    succeeded: boolean,
+  ): string | null {
+    const day = 86_400_000;
+    const after = (days: number): string =>
+      new Date(now.getTime() + days * day).toISOString();
+    if (!succeeded) {
+      return after(1);
+    }
+    const released = Date.parse(releaseDate ?? '');
+    return now.getTime() >= released + 30 * day ? null : after(3);
+  }
 }

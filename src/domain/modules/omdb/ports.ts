@@ -24,6 +24,17 @@ export interface RatingsStore {
    */
   pending: (limit: number) => Promise<readonly string[]>;
   /**
+   * Stores a later answer, keeping each score the answer lacks.
+   * @param imdbId - The film's IMDb id.
+   * @param result - An answer in which OMDb knew the film.
+   * @param nowIso - The fetch time as an ISO string.
+   */
+  merge: (
+    imdbId: string,
+    result: OmdbEnrichResult,
+    nowIso: string,
+  ) => Promise<void>;
+  /**
    * Stores one outcome on the film, replacing any earlier one.
    * @param imdbId - The film's IMDb id.
    * @param result - The outcome, with null ratings when OMDb had none.

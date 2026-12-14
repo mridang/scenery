@@ -31,6 +31,7 @@ export type {
   PipelineStep,
 } from './run-operation-types';
 export { ReadPendingMovies } from './read-pending-movies';
+export { RefreshFilm } from './refresh-film';
 export { ReadTorrentCandidates } from './read-torrent-candidates';
 export type { TorrentCandidates } from './read-torrent-candidates';
 export { ReadCatalog } from './read-catalog';

@@ -206,3 +206,17 @@ describe('TmdbService.recomputeTalentScores', () => {
     expect(row('tt1')).toMatchObject({ talent_score: 0 });
   });
 });
+
+describe('TmdbService.refreshFigures', () => {
+  const film = { imdbId: 'tt1', tmdbId: 5, releaseDate: '2026-01-01' };
+
+  it.each([
+    ['answered', ok<TmdbMovieResponse>({ vote_count: 40 }), true, 40],
+    ['failed', fail('http 500'), false, null],
+  ])('writes only when TMDB %s', async (_name, movie, answered, votes) => {
+    await repo.upsertFoundMovie('tt1', { id: 5 }, '{}', '2026-06-01');
+    const api = new FakeApi(fail('unused'), movie);
+    expect(await service(api).refreshFigures(film)).toBe(answered);
+    expect(row('tt1')).toMatchObject({ status: 'found', vote_count: votes });
+  });
+});

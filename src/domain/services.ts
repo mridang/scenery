@@ -126,6 +126,8 @@ export function servicesFor(env: CloudflareEnv, db: Database): Services {
           pending: async (limit) => ratings.pending(limit),
           persist: async (imdbId, result, nowIso) =>
             ratings.persist(imdbId, result, nowIso),
+          merge: async (imdbId, result, nowIso) =>
+            ratings.merge(imdbId, result, nowIso),
         },
       );
     },
