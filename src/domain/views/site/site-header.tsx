@@ -55,6 +55,13 @@ export function SiteHeader({
                 Soon
               </span>
             </span>
+            <a
+              href="/mcp"
+
+              className="text-[14px] font-medium text-[#9a9aa4] hover:text-white"
+            >
+              MCP
+            </a>
           </nav>
         </div>
 
