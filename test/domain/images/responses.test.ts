@@ -41,7 +41,7 @@ describe('imageHeaders', () => {
       'content-disposition': 'inline',
       'content-security-policy': "default-src 'none'; sandbox",
       'content-type': 'image/webp',
-      'cross-origin-resource-policy': 'same-site',
+      'cross-origin-resource-policy': 'cross-origin',
       etag: '"abc"',
       'x-content-type-options': 'nosniff',
     });
