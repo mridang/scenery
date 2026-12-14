@@ -78,8 +78,22 @@ describe('CriticMatch.score', () => {
   it.each([
     ['the same film, spelled plainly', [movie], 90],
     ['another year', [{ ...movie, releaseYear: 1987 }], null],
+    ['a neighbouring year', [{ ...movie, releaseYear: 2000 }], 90],
+    [
+      'a neighbouring year when the year itself has no score',
+      [
+        { ...movie, rottenTomatoes: null },
+        { ...movie, releaseYear: 2000 },
+      ],
+      null,
+    ],
+    [
+      'a namesake without a score',
+      [movie, { ...movie, rottenTomatoes: null }],
+      90,
+    ],
     ['a series', [{ ...movie, type: 'tv' }], null],
-    ['two films alike', [movie, movie], null],
+    ['two scored films alike', [movie, movie], null],
     ['a film with no score', [{ ...movie, rottenTomatoes: null }], null],
   ])('reads %s', (_name, hits, score) => {
     expect(CriticMatch.score({ hits }, 'AMELIE', 2001)).toBe(score);
