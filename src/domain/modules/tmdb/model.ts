@@ -252,9 +252,11 @@ export type CriticSearch = z.infer<typeof CriticSearchSchema> & ApiModel;
 export class CriticMatch {
   /**
    * The search is by text, so a hit only counts when it is a movie with the
-   * same title and release year, and it is the only such hit. A wrong score is
-   * worse than none.
-   * @returns The score, or null when no single hit matches or it has none.
+   * same title, and only when one such hit has a score: a wrong score is worse
+   * than none. The release year must be the same. When no hit at all has that
+   * year, one year either side is accepted, because a festival premiere and the
+   * release often fall in neighbouring years.
+   * @returns The score, or null when no single scored hit matches.
    */
   public static score(
     search: CriticSearch,
@@ -267,13 +269,19 @@ export class CriticMatch {
         .toLowerCase()
         .replaceAll(/[^\p{L}\p{N}]/gu, '');
     const same = search.hits.filter(
-      (hit) =>
-        hit.type === 'movie' &&
-        hit.releaseYear === releaseYear &&
-        plain(hit.title) === plain(title),
+      (hit) => hit.type === 'movie' && plain(hit.title) === plain(title),
     );
-    return same.length === 1
-      ? (same[0]?.rottenTomatoes?.criticsScore ?? null)
-      : null;
+    const sameYear = same.filter((hit) => hit.releaseYear === releaseYear);
+    const near =
+      sameYear.length > 0
+        ? sameYear
+        : same.filter(
+            (hit) => Math.abs((hit.releaseYear ?? 0) - releaseYear) === 1,
+          );
+    const scores = near.flatMap((hit) => {
+      const score = hit.rottenTomatoes?.criticsScore;
+      return score === null || score === undefined ? [] : [score];
+    });
+    return scores.length === 1 ? (scores[0] ?? null) : null;
   }
 }
