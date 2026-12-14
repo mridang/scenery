@@ -64,6 +64,12 @@ class MemoryStore implements RatingsStore {
     return this.waiting.slice(0, limit);
   };
 
+  public readonly merged: string[] = [];
+
+  public readonly merge = async (imdbId: string): Promise<void> => {
+    this.merged.push(imdbId);
+  };
+
   public readonly persist = async (
     imdbId: string,
     result: OmdbEnrichResult,
@@ -146,4 +152,22 @@ describe('OmdbService.sweepPending', () => {
       errored: 0,
     });
   });
+});
+
+describe('OmdbService.refreshOne', () => {
+  it.each([
+    ['found', FOUND, true, ['tt1']],
+    ['not found', MISSING, true, []],
+    ['errored', BROKEN, false, []],
+  ])(
+    'stores only an answer that knows the film (%s)',
+    async (_name, answer, answered, merged) => {
+      const store = new MemoryStore([]);
+      const service = new OmdbService(new FakeApi({ tt1: answer }), store);
+      expect([await service.refreshOne('tt1'), store.merged]).toEqual([
+        answered,
+        merged,
+      ]);
+    },
+  );
 });

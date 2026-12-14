@@ -109,7 +109,7 @@ There are no user accounts and no session cookie. The push operations are public
 
 Two crons are declared in `wrangler.jsonc`, and `src/worker.ts` routes on the expression that fired:
 
-- `0 6 * * *` (06:00 UTC) starts `ScrapeWorkflow`, which scrapes the sources and starts a `MovieWorkflow` for each movie.
+- `0 6 * * *` (06:00 UTC) starts `ScrapeWorkflow`, which scrapes the sources and starts a `MovieWorkflow` for each movie. It then fetches the scores, vote counts and budget again for up to 100 due films: every 3 days until one refresh has happened 30 days after the release.
 - `0 17 * * *` (17:00 UTC) starts `NotifyWorkflow`, which sends the daily push.
 
 The three workflows are `scenery-scrape`, `scenery-movie` and `scenery-notify`. To start one by hand:

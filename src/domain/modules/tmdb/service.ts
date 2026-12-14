@@ -5,8 +5,8 @@
  * scores films by their people.
  */
 
-import { MovieCredits, PersonIds } from './model';
-import type { TmdbStatus } from './model';
+import { MovieCredits, PersonIds, RefreshSchedule } from './model';
+import type { DueFilm, TmdbStatus } from './model';
 import type { PrestigeSource, TmdbApi } from './ports';
 import type { TmdbRepository } from './repository';
 
@@ -67,6 +67,43 @@ export class TmdbService {
           new Date().toISOString(),
         ));
     return 'found';
+  }
+
+  /**
+   * The films due a refresh, the longest overdue first.
+   * @param limit - The most films to return.
+   */
+  public async dueForRefresh(limit: number): Promise<readonly DueFilm[]> {
+    return this.repo.dueForRefresh(new Date().toISOString(), limit);
+  }
+
+  /**
+   * Fetches a film's vote counts, budget and other figures again: one TMDB
+   * subrequest. A failure leaves the row as it was.
+   * @param film - The film to refresh.
+   * @returns Whether TMDB answered.
+   */
+  public async refreshFigures(film: DueFilm): Promise<boolean> {
+    const movie = await this.client.getMovieWithCredits(film.tmdbId);
+    if (movie.ok) {
+      await this.repo.updateFigures(film.imdbId, movie.value);
+    }
+    return movie.ok;
+  }
+
+  /**
+   * Sets when the film is next due, or finishes it.
+   * @param film - The film that was just refreshed.
+   * @param succeeded - Whether every source answered.
+   */
+  public async scheduleRefresh(
+    film: DueFilm,
+    succeeded: boolean,
+  ): Promise<void> {
+    await this.repo.scheduleRefresh(
+      film.imdbId,
+      RefreshSchedule.next(new Date(), film.releaseDate, succeeded),
+    );
   }
 
   /**

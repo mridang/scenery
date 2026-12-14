@@ -61,6 +61,7 @@ export const tmdbMovies = sqliteTable(
     imdb_votes: integer('imdb_votes'),
     metacritic_score: integer('metacritic_score'),
     rt_score: integer('rt_score'),
+    refresh_due_at: text('refresh_due_at'),
   },
   (table) => [
     index('tmdb_movies_tmdb_idx').on(table.tmdb_id),
@@ -71,6 +72,9 @@ export const tmdbMovies = sqliteTable(
     index('tmdb_movies_talent_idx').on(table.talent_score),
     index('tmdb_movies_lang_idx').on(table.original_language),
     index('tmdb_movies_fetched_idx').on(table.fetched_at),
+    index('tmdb_movies_refresh_due_idx')
+      .on(table.refresh_due_at)
+      .where(sql`${table.refresh_due_at} IS NOT NULL`),
     index('tmdb_movies_omdb_pending_idx')
       .on(table.status)
       .where(

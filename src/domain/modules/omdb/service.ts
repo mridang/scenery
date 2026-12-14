@@ -37,6 +37,20 @@ export class OmdbService {
   }
 
   /**
+   * Asks again for a film that was already looked up. Only an answer that
+   * knows the film is stored.
+   * @param imdbId - The film's IMDb id.
+   * @returns Whether OMDb answered; "not found" counts as an answer.
+   */
+  public async refreshOne(imdbId: string): Promise<boolean> {
+    const result = OmdbOutcome.from(await this.client.fetchByImdb(imdbId));
+    if (result.status === 'found') {
+      await this.store.merge(imdbId, result, new Date().toISOString());
+    }
+    return result.status !== 'error';
+  }
+
+  /**
    * Enriches up to `limit` films that are still waiting for ratings. The
    * one-shot backfill endpoint uses it with a large limit, and the per-film
    * workflow path with `limit: 1`.

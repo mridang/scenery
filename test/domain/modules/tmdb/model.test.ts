@@ -1,6 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { MovieCredits, PersonIds } from '@/domain/modules/tmdb';
+import {
+  MovieCredits,
+  PersonIds,
+  RefreshSchedule,
+} from '@/domain/modules/tmdb';
 
 describe('MovieCredits.columns', () => {
   it('derives directors, the five top-billed cast, ids and companies', () => {
@@ -45,5 +49,19 @@ describe('PersonIds.parse', () => {
 
   it('skips a column that is not JSON or not an array of numbers', () => {
     expect(PersonIds.parse('nope', '["a"]', '[4]')).toEqual([4]);
+  });
+});
+
+describe('RefreshSchedule.next', () => {
+  const now = new Date('2026-07-31T00:00:00.000Z');
+
+  it.each([
+    ['a recent release', '2026-07-15', true, '2026-08-03T00:00:00.000Z'],
+    ['an unreleased film', '2026-09-01', true, '2026-08-03T00:00:00.000Z'],
+    ['no release date', null, true, '2026-08-03T00:00:00.000Z'],
+    ['30 days after release', '2026-07-01', true, null],
+    ['a failed attempt', '2026-01-01', false, '2026-08-01T00:00:00.000Z'],
+  ])('schedules %s', (_name, released, succeeded, next) => {
+    expect(RefreshSchedule.next(now, released, succeeded)).toBe(next);
   });
 });

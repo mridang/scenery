@@ -1,7 +1,11 @@
 import { WorkflowEntrypoint } from 'cloudflare:workers';
 
 import { servicesOf } from '@/domain/services';
-import { ReadPendingMovies, ScrapeSources } from '@/domain/workflows';
+import {
+  ReadPendingMovies,
+  RefreshFilm,
+  ScrapeSources,
+} from '@/domain/workflows';
 import { errorContext } from '@/utils/tracing';
 
 import type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
@@ -110,6 +114,30 @@ export class ScrapeWorkflow extends WorkflowEntrypoint<
       Promise.resolve(0),
     );
 
-    return { scraped, pending: pending.length, dispatched };
+    // Ask again for films whose scores can still change. The sleep between
+    // groups resumes the instance with a fresh subrequest budget.
+    const due = await step.do('list-due-refresh', retry, async () =>
+      servicesOf(this.env).tmdb.dueForRefresh(100),
+    );
+    const refreshed = await due.reduce<Promise<number>>(
+      async (accP, film, index) => {
+        const acc = await accP;
+        if (index > 0 && index % 20 === 0) {
+          await step.sleep(`refresh-pause:${index}`, '1 minute');
+        }
+        const answered = await step.do(
+          `refresh:${film.imdbId}`,
+          retry,
+          async () => {
+            const { tmdb, omdb } = servicesOf(this.env);
+            return new RefreshFilm(tmdb, omdb).run(film);
+          },
+        );
+        return acc + (answered ? 1 : 0);
+      },
+      Promise.resolve(0),
+    );
+
+    return { scraped, pending: pending.length, dispatched, refreshed };
   }
 }

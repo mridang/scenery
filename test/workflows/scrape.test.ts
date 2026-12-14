@@ -52,3 +52,46 @@ describe('ScrapeWorkflow error context', () => {
     });
   });
 });
+
+describe('ScrapeWorkflow refresh', () => {
+  it('refreshes each due film, pausing after every twenty', async () => {
+    const due = Array.from({ length: 41 }, (_, index) => ({
+      imdbId: `tt${index}`,
+      tmdbId: index,
+      releaseDate: null,
+    }));
+    const pauses: string[] = [];
+    // Answers every step by name, so no callback reaches a service.
+    const step = {
+      do: async (name: string) => {
+        if (name === 'list-due-refresh') {
+          return due;
+        }
+        if (name === 'list-pending') {
+          return [];
+        }
+        return name.startsWith('refresh:') ? true : {};
+      },
+      sleep: async (name: string) => {
+        pauses.push(name);
+      },
+    };
+    const sources = { TMDB_API_KEY: '', SCRAPINGANT_API_KEY: 'k', DB: {} };
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- only the bindings read before the first step are needed
+    const workflow = new ScrapeWorkflow({} as never, sources as never);
+    const result = await workflow.run(
+      {
+        payload: {},
+        timestamp: new Date(),
+        instanceId: 'run-8',
+        workflowName: 'scrape',
+      },
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- a stand-in with the two step methods the workflow calls
+      step as never,
+    );
+    expect([result.refreshed, pauses]).toEqual([
+      41,
+      ['refresh-pause:20', 'refresh-pause:40'],
+    ]);
+  });
+});
