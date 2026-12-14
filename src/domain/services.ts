@@ -14,6 +14,7 @@
 
 import { runtime } from '@/lib/cloudflare';
 import { OmdbClient } from './adapters/omdb/client';
+import { RottenTomatoesClient } from './adapters/rottentomatoes/client';
 import { SourceRegistry } from './adapters/sources/registry';
 import { TmdbClient } from './adapters/tmdb/client';
 import { database, databaseFrom } from './db/client';
@@ -89,9 +90,15 @@ export function servicesFor(env: CloudflareEnv, db: Database): Services {
       forMovie: async (imdbId) => tmdb().peopleForMovie(imdbId),
     });
   const tmdb = (): TmdbService =>
-    new TmdbService(tmdbClient(), new TmdbRepository(db), {
-      prestigeById: async () => people().prestigeById(),
-    });
+    new TmdbService(
+      tmdbClient(),
+      new TmdbRepository(db),
+      { prestigeById: async () => people().prestigeById() },
+      new RottenTomatoesClient(
+        { appId: env.RT_SEARCH_APP_ID, searchKey: env.RT_SEARCH_KEY },
+        genericTransport(),
+      ),
+    );
   return {
     db,
     get sources() {

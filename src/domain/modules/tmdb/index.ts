@@ -22,9 +22,11 @@
 
 export { TmdbService } from './service';
 export { TmdbRepository, OmdbRepository } from './repository';
-export type { PrestigeSource, TmdbApi } from './ports';
+export type { CriticSearchApi, PrestigeSource, TmdbApi } from './ports';
 export {
   TMDB_STATUSES,
+  CriticMatch,
+  CriticSearchSchema,
   MovieCredits,
   PersonIds,
   RefreshSchedule,
@@ -37,6 +39,7 @@ export {
 } from './model';
 export type {
   CreditColumns,
+  CriticSearch,
   DueFilm,
   RatingsRecord,
   TmdbStatus,

@@ -37,6 +37,7 @@ describe('RefreshFilm', () => {
         },
         new TmdbRepository(databaseFrom(d1)),
         { prestigeById: async () => new Map<number, number>() },
+        { search: async () => ({ ok: false, error: 'unused', raw: '' }) },
       );
       const omdb = new OmdbService(
         {

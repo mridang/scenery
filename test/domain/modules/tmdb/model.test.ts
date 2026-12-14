@@ -4,6 +4,7 @@ import {
   MovieCredits,
   PersonIds,
   RefreshSchedule,
+  CriticMatch,
 } from '@/domain/modules/tmdb';
 
 describe('MovieCredits.columns', () => {
@@ -63,5 +64,24 @@ describe('RefreshSchedule.next', () => {
     ['a failed attempt', '2026-01-01', false, '2026-08-01T00:00:00.000Z'],
   ])('schedules %s', (_name, released, succeeded, next) => {
     expect(RefreshSchedule.next(now, released, succeeded)).toBe(next);
+  });
+});
+
+describe('CriticMatch.score', () => {
+  const movie = {
+    title: 'Amélie',
+    releaseYear: 2001,
+    type: 'movie',
+    rottenTomatoes: { criticsScore: 90 },
+  };
+
+  it.each([
+    ['the same film, spelled plainly', [movie], 90],
+    ['another year', [{ ...movie, releaseYear: 1987 }], null],
+    ['a series', [{ ...movie, type: 'tv' }], null],
+    ['two films alike', [movie, movie], null],
+    ['a film with no score', [{ ...movie, rottenTomatoes: null }], null],
+  ])('reads %s', (_name, hits, score) => {
+    expect(CriticMatch.score({ hits }, 'AMELIE', 2001)).toBe(score);
   });
 });

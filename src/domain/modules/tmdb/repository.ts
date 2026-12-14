@@ -311,6 +311,39 @@ export class TmdbRepository {
       .where(eq(tmdbMovies.imdb_id, imdbId));
   }
 
+  /**
+   * The title and year of one film that has no critics score, read by primary
+   * key.
+   * @param imdbId - The film's IMDb id.
+   * @returns Nothing when the film has a score or lacks a title or year.
+   */
+  public async withoutCriticScore(
+    imdbId: string,
+  ): Promise<{ title: string; releaseYear: number } | undefined> {
+    const row = await this.db
+      .select({
+        title: tmdbMovies.title,
+        releaseYear: tmdbMovies.release_year,
+      })
+      .from(tmdbMovies)
+      .where(and(eq(tmdbMovies.imdb_id, imdbId), isNull(tmdbMovies.rt_score)))
+      .get();
+    return row?.title && row.releaseYear
+      ? { title: row.title, releaseYear: row.releaseYear }
+      : undefined;
+  }
+
+  /**
+   * @param imdbId - The film's IMDb id.
+   * @param score - The critics score, 0 to 100.
+   */
+  public async updateCriticScore(imdbId: string, score: number): Promise<void> {
+    await this.db
+      .update(tmdbMovies)
+      .set({ rt_score: score })
+      .where(eq(tmdbMovies.imdb_id, imdbId));
+  }
+
   /** Every person id credited on any found film. */
   public async referencedPeople(): Promise<Set<number>> {
     const rows = await this.movieTalentInputs();
