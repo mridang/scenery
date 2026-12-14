@@ -308,3 +308,9 @@ describe('view resource metadata', () => {
     }
   });
 });
+
+describe('view metadata', () => {
+  it('declares the site as the only origin a view loads from', () => {
+    expect(VIEW_RESOURCE_META.ui.csp.resourceDomains).toEqual([SITE_URL]);
+  });
+});

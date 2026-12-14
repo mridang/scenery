@@ -186,8 +186,8 @@ export function buildResourceMeta(origins: ViewOrigins = {}): ViewResourceMeta {
 }
 
 /**
- * Metadata shared by every view. The views load nothing external, so the
- * declared origins are empty (see the module comment).
+ * Metadata shared by every view. The views load their posters from the site,
+ * so the site's origin is the one declared resource origin.
  */
 export const VIEW_RESOURCE_META: ViewResourceMeta = buildResourceMeta({
   resource: [SITE_URL],
