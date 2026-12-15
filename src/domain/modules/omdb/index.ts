@@ -19,7 +19,7 @@
 
 export { OmdbService } from './service';
 export type { OmdbApi, RatingsStore } from './ports';
-export { OmdbOutcome, OmdbResponseSchema, OmdbScores } from './model';
+export { OmdbResponseSchema, OmdbScores } from './model';
 export type {
   OmdbEnrichResult,
   OmdbRatings,

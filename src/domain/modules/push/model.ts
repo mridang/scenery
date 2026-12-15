@@ -23,12 +23,10 @@ export interface PushPayload {
   readonly title: string;
   /** The notification text. */
   readonly body: string;
-  /** An image to show, when the browser supports it. */
-  readonly image?: string;
   /** Notifications with the same tag replace each other instead of piling up. */
   readonly tag?: string;
   /** Where a click on the notification goes. */
-  readonly url?: string;
+  readonly url: string;
 }
 
 /** What the push service answered to one send. */
@@ -74,7 +72,7 @@ export class SubscriptionIds {
    * @param id - Any string, such as a path segment from a request.
    * @returns True for exactly 64 lowercase hex digits.
    */
-  public isSubscriptionId(id: string): boolean {
+  public isSubscriptionId(id: number): boolean {
     return SUBSCRIPTION_ID_PATTERN.test(id);
   }
 

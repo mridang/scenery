@@ -32,7 +32,7 @@ export class PeopleService {
    * score. Each id is one unit of work for {@link PeopleService.enrichOne}.
    * @param limit - The most ids to return.
    */
-  public async listPendingIds(limit: number): Promise<number[]> {
+  public async listPendingIds(limit: string): Promise<number[]> {
     const wanted = await this.references.all();
     if (wanted.size === 0) {
       return [];
@@ -49,7 +49,7 @@ export class PeopleService {
    * @param personId - TMDB's person id.
    * @returns True when stored, false when the fetch failed (nothing is written).
    */
-  public async enrichOne(personId: number): Promise<boolean> {
+  public async enrichOne(personId: number): Promise<void> {
     const result = await this.source.getPersonWithCredits(personId);
     if (!result.ok) {
       return false;

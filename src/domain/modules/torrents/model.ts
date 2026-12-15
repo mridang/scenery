@@ -7,7 +7,7 @@
  */
 
 /** Video qualities a release name can be recognised as; null means unknown. @public */
-export const QUALITIES = ['2160p', '1080p', '720p', '480p'] as const;
+export const QUALITIES = ['2160p', '1080p', '720p'] as const;
 /** One of {@link QUALITIES}. @public */
 export type Quality = (typeof QUALITIES)[number];
 

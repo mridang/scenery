@@ -12,7 +12,7 @@ import { z } from 'zod';
 import type { ApiModel } from '@/domain/http/client';
 
 /** The three ways a TMDB enrichment can end. "pending" means no row exists, so it is not a value. */
-export const TMDB_STATUSES = ['found', 'not_found', 'error'] as const;
+export const TMDB_STATUSES = ['found', 'missing'] as const;
 
 /** One of {@link TMDB_STATUSES}. */
 export type TmdbStatus = (typeof TMDB_STATUSES)[number];

@@ -29,24 +29,11 @@ export class OmdbScores {
    * Parses a decimal score such as "8.5".
    * @returns The number, or null for "N/A", a missing value or garbage.
    */
-  public static float(input: string | undefined): number | null {
+  public static float(input: string | undefined): number {
     if (input === undefined || input === 'N/A') {
       return null;
     }
     const value = Number.parseFloat(input);
-    return Number.isFinite(value) ? value : null;
-  }
-
-  /**
-   * Parses a whole-number score after stripping everything but digits and
-   * minus signs, so "1,234" and "85%" both work.
-   * @returns The integer, or null for "N/A", a missing value or garbage.
-   */
-  public static int(input: string | undefined): number | null {
-    if (input === undefined || input === 'N/A') {
-      return null;
-    }
-    const value = Number.parseInt(input.replaceAll(/[^0-9-]/gu, ''), 10);
     return Number.isFinite(value) ? value : null;
   }
 }
