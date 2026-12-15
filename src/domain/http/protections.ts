@@ -40,12 +40,29 @@ import {
   PUBLIC_PAGES,
   RARELY_CHANGING,
 } from './site';
+import type { AssetRule } from '@/lib/web';
+import type { EdgeLimitEnv } from '@/lib/cloudflare';
 
 /** What the shell reads from the Worker's environment. */
-type ShellEnv = {
+type ShellEnv = EdgeLimitEnv & {
+  readonly ASSETS?: { fetch(request: Request): Promise<Response> };
   readonly DB?: unknown;
   readonly CF_VERSION_METADATA?: { readonly id?: string };
 };
+
+/**
+ * The static files the Worker serves itself, and the headers each carries. The
+ * icons are also loaded by other sites and the browser's install dialog on
+ * purpose.
+ */
+export const APP_ASSET_RULES: readonly AssetRule[] = [
+  {
+    pattern: '/icons/*',
+    cacheControl: 'public, max-age=86400',
+    crossOriginResourcePolicy: 'cross-origin',
+  },
+  { pattern: '/sw.js', cacheControl: 'no-cache' },
+];
 
 /** The shell of this app, built once from its values. */
 export const APP_SHELL = WebShell.configure<ShellEnv>({
@@ -91,5 +108,20 @@ export const APP_SHELL = WebShell.configure<ShellEnv>({
   limiter: new EdgeLimiter({ limits: EDGE_LIMITS }),
 });
 
-/** The standard files the shell answers itself, built from this app's values. */
+/** The policy, headers and nonces of this app's responses. */
+export const APP_SECURITY = APP_SHELL.parts.security;
+
+/** What the edge keeps a copy of, and under what key. */
+export const APP_EDGE_CACHE = APP_SHELL.parts.edgeCache;
+
+/** The cache rules of this app's pages. */
+export const APP_CACHE_CONTROL = APP_SHELL.parts.cacheControl;
+
+/** Which requests are over their limit. */
+export const APP_EDGE_LIMITER = APP_SHELL.parts.limiter!;
+
+/** The standard files the Worker answers itself. */
 export const APP_FILES = APP_SHELL.parts.files!;
+
+/** Answers `GET /health`. */
+export const APP_HEALTH = APP_SHELL.parts.health!;
