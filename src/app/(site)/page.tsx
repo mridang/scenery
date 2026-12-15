@@ -119,9 +119,6 @@ export default async function Home({
     byScore: opts.pageSort === 'score',
   });
 
-  // Only the owner gets the answers, and with them the buttons.
-  const ownerAnswers = owner ? { answers } : {};
-
   // Catalog view: apply the page-only filters (status / search / 'rating'
   // sort) on the SQL-ordered list. Status uses the same state machine the
   // cards render, so the filter labels and the dot indicators agree.
@@ -177,7 +174,8 @@ export default async function Home({
             movies={filtered.slice(0, opts.page * PAGE_SIZE)}
             layout={opts.layout}
             scores={scores}
-            {...ownerAnswers}
+            answers={answers}
+            canAnswer={owner}
           />
         )}
         {filtered.length > opts.page * PAGE_SIZE ? (
