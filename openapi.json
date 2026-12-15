@@ -25,6 +25,10 @@
     {
       "name": "push",
       "description": "Web Push (VAPID) configuration and subscriptions."
+    },
+    {
+      "name": "movies",
+      "description": "The owner's answers on films."
     }
   ],
   "paths": {
@@ -254,6 +258,136 @@
           }
         }
       }
+    },
+    "/api/movies/{id}/answer": {
+      "put": {
+        "operationId": "putMovieAnswer",
+        "tags": ["movies"],
+        "summary": "Answer a film",
+        "description": "Sets or replaces the owner's answer. A skipped film leaves the home page.",
+        "security": [
+          {
+            "ownerSession": []
+          },
+          {
+            "operatorToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MovieId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Answer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "401": {
+            "description": "The caller is not the owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "404": {
+            "description": "No such film.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteMovieAnswer",
+        "tags": ["movies"],
+        "summary": "Take an answer back",
+        "security": [
+          {
+            "ownerSession": []
+          },
+          {
+            "operatorToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MovieId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "401": {
+            "description": "The caller is not the owner.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The film has no answer.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -262,6 +396,12 @@
         "type": "http",
         "scheme": "bearer",
         "description": "The operator capability: the deployment's `CRON_SECRET` sent as `Authorization: Bearer <token>`. There are no user accounts, so this token is how a caller is granted the operations scope; the operator hands it to a test user as they would any API key. Where the deployment has no `CRON_SECRET` (local development) the operations are open and the header is ignored. The push operations need no credentials: a subscription endpoint is itself the secret."
+      },
+      "ownerSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "scenery_owner",
+        "description": "The owner's cookie, set by the sign-in form at `/auth/login`. Unlike the operations, answers are closed where the deployment has no `CRON_SECRET`."
       }
     },
     "parameters": {
@@ -283,6 +423,16 @@
         "schema": {
           "type": "string",
           "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "MovieId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "The film's IMDb id.",
+        "schema": {
+          "type": "string",
+          "pattern": "^tt\\d{1,12}$"
         }
       }
     },
@@ -577,6 +727,17 @@
           "id": {
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      },
+      "Answer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["value"],
+        "properties": {
+          "value": {
+            "type": "string",
+            "enum": ["want", "maybe", "skip"]
           }
         }
       }

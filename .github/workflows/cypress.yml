@@ -52,7 +52,7 @@ jobs:
         uses: cypress-io/github-action@v7
         with:
           browser: chrome
-          build: npm run build:views && npx opennextjs-cloudflare build
+          build: npm run build:views && npm run build:ranker && npx opennextjs-cloudflare build
           start: npx wrangler dev --port 3000 --local
           wait-on: 'http://localhost:3000/'
         env:

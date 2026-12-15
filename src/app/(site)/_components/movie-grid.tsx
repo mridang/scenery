@@ -1,5 +1,9 @@
+import { AnswerButtons } from './answer-buttons';
 import { MovieCardMosaic, MovieCardUniform } from './movie-card';
 import type { ScoredMovie } from '@/domain/workflows';
+
+/** No scorer has run. */
+const NO_SCORES: ReadonlyMap<string, number> = new Map<string, number>();
 
 /**
  * Either grid the catalog renders into. Mosaic interleaves a small set
@@ -10,16 +14,32 @@ import type { ScoredMovie } from '@/domain/workflows';
 export function MovieGrid({
   movies,
   layout,
+  scores = NO_SCORES,
+  answers,
 }: Readonly<{
   movies: readonly ScoredMovie[];
   layout: string;
+  /** The learned scores by film; empty until a scorer has run. */
+  scores?: ReadonlyMap<string, number>;
+  /** The owner's answers by film; absent for everyone but the owner. */
+  answers?: ReadonlyMap<string, number>;
 }>) {
+  const buttons = (imdbId: string) =>
+    answers ? (
+      <AnswerButtons imdbId={imdbId} answer={answers.get(imdbId)} />
+    ) : null;
+
   if (layout === 'mosaic') {
-    const ordered = mosaicOrder(movies);
+    const ordered = mosaicOrder(movies, scores);
     return (
       <div className="scn-mosaic">
         {ordered.map(({ movie, big }) => (
-          <MovieCardMosaic key={movie.row.imdb_id} movie={movie} big={big} />
+          <MovieCardMosaic
+            key={movie.row.imdb_id}
+            movie={movie}
+            big={big}
+            actions={buttons(movie.row.imdb_id)}
+          />
         ))}
       </div>
     );
@@ -28,25 +48,33 @@ export function MovieGrid({
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(198px,1fr))] gap-x-[18px] gap-y-[26px]">
       {movies.map((movie) => (
-        <MovieCardUniform key={movie.row.imdb_id} movie={movie} />
+        <MovieCardUniform
+          key={movie.row.imdb_id}
+          movie={movie}
+          actions={buttons(movie.row.imdb_id)}
+        />
       ))}
     </div>
   );
 }
 
 /**
- * Pick the ~6 most-popular titles (by TMDB vote count) to render as 2×2
- * "big" tiles, then weave them through the smalls at roughly even
+ * Pick the ~6 titles to render as 2×2 "big" tiles: the best by the learned
+ * score, or the most popular (by TMDB vote count) until there is one. Then then weave them through the smalls at roughly even
  * intervals so the eye encounters one every few rows instead of a
- * top-heavy clump. Stable: tile size tracks popularity, not the more
- * volatile composite score — same movies stay big day-to-day.
+ * top-heavy clump.
  */
 function mosaicOrder(
   movies: readonly ScoredMovie[],
+  scores: ReadonlyMap<string, number>,
 ): Array<{ movie: ScoredMovie; big: boolean }> {
   const BIG_COUNT = 6;
+  const rank = (movie: ScoredMovie): number =>
+    scores.size > 0
+      ? (scores.get(movie.row.imdb_id) ?? Number.NEGATIVE_INFINITY)
+      : (movie.row.vote_count ?? 0);
   const popularity = [...movies]
-    .toSorted((a, b) => (b.row.vote_count ?? 0) - (a.row.vote_count ?? 0))
+    .toSorted((a, b) => rank(b) - rank(a))
     .slice(0, BIG_COUNT);
   const bigIds = new Set(popularity.map((movie) => movie.row.imdb_id));
 

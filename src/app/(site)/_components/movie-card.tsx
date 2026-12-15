@@ -11,6 +11,7 @@ import {
 import { posterUrl } from '../_lib/tmdb-image';
 
 import { RatingsRow } from './ratings';
+import type { ReactNode } from 'react';
 import type { ScoredMovie } from '@/domain/workflows';
 
 /** Compact "1.2 GB" / "640 MB"; null when the torrent has no measured size. */
@@ -23,6 +24,8 @@ function fmtSizeShort(bytes: number | null): string | null {
 
 interface UniformCardProps {
   readonly movie: ScoredMovie;
+  /** What sits over the poster for the owner. */
+  readonly actions?: ReactNode;
 }
 
 interface MosaicCardProps extends UniformCardProps {
@@ -38,7 +41,7 @@ interface MosaicCardProps extends UniformCardProps {
  * Mirrors the mockup pixel-for-pixel; status colours and score tiers
  * come from {@link movieStyle}.
  */
-export function MovieCardUniform({ movie }: UniformCardProps) {
+export function MovieCardUniform({ movie, actions }: UniformCardProps) {
   const { row, genres, cast, score, tier, studios } = movie;
   const title = row.tmdb_title ?? row.latest_release_title ?? row.imdb_id;
   const state = torrentState(movie);
@@ -141,6 +144,7 @@ export function MovieCardUniform({ movie }: UniformCardProps) {
             ))}
           </div>
         ) : null}
+        {actions}
       </div>
 
       <div className="flex flex-col gap-[4px] px-[3px] pb-[2px]">
@@ -193,7 +197,11 @@ export function MovieCardUniform({ movie }: UniformCardProps) {
  * for the top-by-votes titles {@link MovieGrid} distributes through
  * the layout.
  */
-export function MovieCardMosaic({ movie, big = false }: MosaicCardProps) {
+export function MovieCardMosaic({
+  movie,
+  big = false,
+  actions,
+}: MosaicCardProps) {
   const { row, genres, cast, score, tier, studios } = movie;
   const title = row.tmdb_title ?? row.latest_release_title ?? row.imdb_id;
   const state = torrentState(movie);
@@ -265,6 +273,8 @@ export function MovieCardMosaic({ movie, big = false }: MosaicCardProps) {
           className={`absolute top-[9px] right-[9px] block w-auto rounded-[4px] shadow-[0_2px_6px_rgba(0,0,0,0.5)] ${big ? 'h-[32px]' : 'h-[24px]'}`}
         />
       ) : null}
+      {actions}
+
       {qualityIcon ? null : (
         <div className="absolute top-[9px] right-[9px] flex items-center gap-[5px] rounded-[8px] bg-[rgba(9,9,11,0.6)] px-2 py-1 font-mono text-[9.5px] text-[#d4d4d8] backdrop-blur">
           <span

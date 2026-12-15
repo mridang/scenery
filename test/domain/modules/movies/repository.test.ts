@@ -32,6 +32,18 @@ beforeEach(async () => {
 });
 
 describe('MovieRepository (SQLite-backed D1)', () => {
+  it('has says whether the film is in the catalog', async () => {
+    await d1
+      .prepare(
+        `INSERT INTO movies (imdb_id, first_seen_at, last_seen_at) VALUES ('tt1', '2026', '2026')`,
+      )
+      .run();
+    const repo = new MovieRepository(db);
+
+    expect(await repo.has('tt1')).toBe(true);
+    expect(await repo.has('tt2')).toBe(false);
+  });
+
   it('upserts movie + release and dedupes on re-scrape', async () => {
     const repo = new MovieRepository(db);
 

@@ -17,6 +17,12 @@ export const PUBLIC_PAGES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The cookie of the signed-in owner. A request that carries it is never
+ * answered from, or added to, the edge copy: the owner's page has buttons on it.
+ */
+export const OWNER_COOKIE = 'scenery_owner';
+
+/**
  * The pages the Worker may keep a copy of at the edge and answer without waking
  * the app. The site is private (nothing is indexed), but the catalog page and its feed are the same for everyone and cost a whole-catalog read, so they are kept.
  */

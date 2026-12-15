@@ -3,6 +3,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { z } from 'zod';
 
+import { runtime } from '@/lib/cloudflare';
 import { APP_MIGRATIONS } from './helpers/db/migrations';
 import { installCloudflareContext, sqliteD1 } from './helpers/db/sqlite-d1';
 import insecure from './fixtures/app-urls.json';
@@ -249,6 +250,7 @@ interface RouteModules {
 }
 /** Every route module, by documented path; a test keeps this list and the route files in step. */
 const MODULES: RouteModules = {
+  '/api/movies/{id}/answer': await import('@/app/api/movies/[id]/answer/route'),
   '/api/operations': await import('@/app/api/operations/route'),
   '/api/operations/{id}': await import('@/app/api/operations/[id]/route'),
   '/api/push/configuration': await import('@/app/api/push/configuration/route'),
@@ -364,7 +366,85 @@ const subscriptionsPost = (value: unknown): Call => ({
   init: body(value),
 });
 
+const FILM = 'tt0000001';
+
+/** Put the film in the catalog, so it can be answered. */
+const addFilm = async (): Promise<void> => {
+  await runtime
+    .db()
+    .prepare(
+      `INSERT OR IGNORE INTO movies (imdb_id, first_seen_at, last_seen_at)
+       VALUES (?, '2026-01-01', '2026-01-01')`,
+    )
+    .bind(FILM)
+    .run();
+};
+
+const answerPut = (value: unknown, id = FILM): Call => ({
+  key: 'PUT /api/movies/{id}/answer',
+  path: `/api/movies/${id}/answer`,
+  id,
+  init: body(value, AUTH),
+});
+
+const answerDelete = (id = FILM): Call => ({
+  key: 'DELETE /api/movies/{id}/answer',
+  path: `/api/movies/${id}/answer`,
+  id,
+  init: { headers: AUTH },
+});
+
 const subjects: readonly Subject[] = [
+  {
+    key: 'PUT /api/movies/{id}/answer',
+    valid: async () => {
+      await addFilm();
+      return answerPut({ value: 'want' });
+    },
+    invalid: [
+      { name: 'missing required', call: () => answerPut({}) },
+      { name: 'wrong type', call: () => answerPut({ value: 2 }) },
+      {
+        name: 'unknown field',
+        call: () => answerPut({ value: 'want', extra: 1 }),
+      },
+      { name: 'not an object', call: () => answerPut('x') },
+      {
+        name: 'a film the catalog does not have',
+        call: () => answerPut({ value: 'want' }, 'tt9999999'),
+      },
+      {
+        name: 'not JSON',
+        call: () => ({
+          ...answerPut({}),
+          init: { headers: { ...JSON_TYPE, ...AUTH }, body: '{nope' },
+        }),
+      },
+      {
+        name: 'not a JSON media type',
+        call: () => ({
+          ...answerPut({}),
+          init: {
+            headers: { 'content-type': 'text/plain', ...AUTH },
+            body: 'x',
+          },
+        }),
+      },
+      { name: 'too large', call: () => answerPut({ value: 'x'.repeat(3e5) }) },
+    ],
+  },
+  {
+    key: 'DELETE /api/movies/{id}/answer',
+    valid: async () => {
+      await addFilm();
+      await send(answerPut({ value: 'skip' }));
+      return answerDelete();
+    },
+    invalid: [
+      { name: 'an id that cannot be one', call: () => answerDelete('nope') },
+      { name: 'a film with no answer', call: () => answerDelete('tt9999999') },
+    ],
+  },
   {
     key: 'POST /api/operations',
     valid: () =>
@@ -732,9 +812,13 @@ describe.each(subjects)('$key', ({ key, valid, invalid }) => {
       invalid
         .filter(
           (s) =>
-            !['not JSON', 'not a JSON media type', 'too large'].includes(
-              s.name,
-            ),
+            ![
+              'not JSON',
+              'not a JSON media type',
+              'too large',
+              // A good body, refused because of the path.
+              'a film the catalog does not have',
+            ].includes(s.name),
         )
         .map((scenario) => [scenario.name, scenario] as const),
     )('the schema also rejects the body of: %s', async (_name, scenario) => {
@@ -781,7 +865,11 @@ describe.each(subjects)('$key', ({ key, valid, invalid }) => {
       expect(res.status).toBe(401);
     });
 
-    it('is open where no secret is set, as the spec says', async () => {
+    const ownerOnly = (operation.security ?? []).some(
+      (requirement) => 'ownerSession' in requirement,
+    );
+
+    it('is open or closed where no secret is set, as the spec says', async () => {
       restore();
       const made = sqliteD1(...APP_MIGRATIONS);
 
@@ -791,7 +879,7 @@ describe.each(subjects)('$key', ({ key, valid, invalid }) => {
         ...call,
         init: { ...call.init, headers: JSON_TYPE },
       });
-      expect(res.status).not.toBe(401);
+      expect(res.status === 401).toBe(ownerOnly);
     });
   } else {
     it('is public: it answers without a session or token', async () => {

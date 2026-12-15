@@ -19,6 +19,11 @@ export class MoviesService {
    */
   public constructor(private readonly repository: MoviesStore) {}
 
+  /** Whether the catalog has this film. */
+  public async has(imdbId: string): Promise<boolean> {
+    return this.repository.has(imdbId);
+  }
+
   /**
    * Record one release post, creating or touching its film.
    * @param sourceId - PK of the source the release was seen on

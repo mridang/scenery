@@ -125,6 +125,21 @@
       "class_name": "NotifyWorkflow",
     },
   ],
+  // The ranking job (src/container): a small Node container that runs once per
+  // scorer at the end of the daily scrape and exits.
+  "containers": [
+    {
+      "class_name": "Ranker",
+      "image": "./src/container/Dockerfile",
+      "image_build_context": "./build/ranker",
+      "instance_type": "basic",
+      "max_instances": 1,
+    },
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "RANKER", "class_name": "Ranker" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Ranker"] }],
   "vars": {
     // VAPID public key — not a secret; the browser needs it to subscribe.
     "VAPID_PUBLIC_KEY": "BCr55yfhMisowNEJX1YOvwc6yTeVi5iv8D-zmMleYMby0nz0nDHsfo5h5EVN4UfZGl60dzr2pWfOWgf-dU5xgVQ",

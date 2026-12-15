@@ -8,7 +8,12 @@
  */
 
 import { GenericRequestClasses } from '@/lib/cloudflare';
-import { CSP_REPORT_PATH, DISCOVERY_PATHS, STATIC_PREFIXES } from './site';
+import {
+  CSP_REPORT_PATH,
+  DISCOVERY_PATHS,
+  STATIC_PREFIXES,
+  OWNER_COOKIE,
+} from './site';
 import type { ClassSpec, EdgeLimits, GenericClass } from '@/lib/cloudflare';
 
 /**
@@ -57,6 +62,6 @@ export const EDGE_LIMITS: EdgeLimits = {
     apiPrefixes: ['/api/'],
     coverPaths: new Set(['/img']),
     classes: GENERIC,
-  }).limits(),
+  }).limits(OWNER_COOKIE),
   overallBinding: 'RL_ADDRESS',
 };

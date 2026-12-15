@@ -1,4 +1,12 @@
+/**
+ * @packageDocumentation
+ *
+ * Tests for `extras`.
+ */
+
 import { describe, expect, it } from '@jest/globals';
+import { EdgeCachePolicy } from '@/lib/web/cache';
+import { CACHED_QUERY_PARAMS, EDGE_CACHED_PAGES } from '@/domain/http/site';
 
 import { EDGE_LIMITS } from '@/domain/http/extras';
 
@@ -40,7 +48,29 @@ describe('EDGE_LIMITS', () => {
     expect(EDGE_LIMITS.overallBinding).toBe('RL_ADDRESS');
   });
 
-  it('has no sign-in, so no session cookie', () => {
-    expect(EDGE_LIMITS.sessionCookie).toBeUndefined();
+  it('takes the owner’s cookie as the session cookie', () => {
+    expect(EDGE_LIMITS.sessionCookie).toBe('scenery_owner');
+  });
+});
+
+describe('the owner’s page and the edge copy', () => {
+  const policy = new EdgeCachePolicy({
+    pages: EDGE_CACHED_PAGES,
+    queryParams: CACHED_QUERY_PARAMS,
+    ttlSeconds: 60,
+    ...(EDGE_LIMITS.sessionCookie === undefined
+      ? {}
+      : { sessionCookie: EDGE_LIMITS.sessionCookie }),
+    siteName: 'Scenery',
+  });
+  const home = (cookie: string): Request =>
+    new Request('https://scenery.example.com/', { headers: { cookie } });
+
+  it('never keeps or serves a copy for the owner', () => {
+    expect(policy.isCacheable(home('scenery_owner=abc'))).toBe(false);
+  });
+
+  it('still keeps one for everyone else', () => {
+    expect(policy.isCacheable(home('other=1'))).toBe(true);
   });
 });

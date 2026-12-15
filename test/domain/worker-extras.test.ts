@@ -9,6 +9,8 @@ jest.unstable_mockModule('@/workflows', () => ({
   ScrapeWorkflow: class ScrapeWorkflow {},
   MovieWorkflow: class MovieWorkflow {},
   NotifyWorkflow: class NotifyWorkflow {},
+  Ranker: class Ranker {},
+  JobIo: class JobIo {},
 }));
 
 const { default: extraHandlers } = await import('@/domain/worker-extras');

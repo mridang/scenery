@@ -1,11 +1,15 @@
 import { WorkflowEntrypoint } from 'cloudflare:workers';
 
+import { SCORER_IDS } from '@/domain/scoring';
 import { servicesOf } from '@/domain/services';
 import {
+  RankFilms,
   ReadPendingMovies,
+  ReadRankingFilms,
   RefreshFilm,
   ScrapeSources,
 } from '@/domain/workflows';
+import { errorMessage, logError } from '@/utils/log';
 import { errorContext } from '@/utils/tracing';
 
 import type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers';
@@ -138,6 +142,46 @@ export class ScrapeWorkflow extends WorkflowEntrypoint<
       Promise.resolve(0),
     );
 
-    return { scraped, pending: pending.length, dispatched, refreshed };
+    // Last, so that a ranking that fails costs none of the work above.
+    const ranked = await this.rank(step);
+
+    return { scraped, pending: pending.length, dispatched, refreshed, ranked };
+  }
+
+  /**
+   * One step per scorer. A new container can take a while to be available, so
+   * the step retries; a scorer that still fails is logged and skipped, and the
+   * site keeps its previous scores.
+   */
+  private async rank(step: WorkflowStep): Promise<number> {
+    return SCORER_IDS.reduce<Promise<number>>(async (accP, scorer) => {
+      const acc = await accP;
+      try {
+        const scored = await step.do(
+          `rank:${scorer}`,
+          {
+            retries: { limit: 4, delay: '30 seconds', backoff: 'exponential' },
+            timeout: '5 minutes',
+          },
+          async () => {
+            const { db, rankings } = servicesOf(this.env);
+            const ranker = this.env.RANKER.get(
+              this.env.RANKER.idFromName(scorer),
+            );
+            return new RankFilms(rankings, new ReadRankingFilms(db), {
+              run: async (id, data) => ranker.run({ scorer: id, ...data }),
+            }).run(scorer, new Date());
+          },
+        );
+        return acc + scored;
+      } catch (error) {
+        logError({
+          event: 'ranking.failed',
+          scorer,
+          error: errorMessage(error),
+        });
+        return acc;
+      }
+    }, Promise.resolve(0));
   }
 }
