@@ -2,7 +2,8 @@
  * @packageDocumentation
  *
  * The rankings module: the owner's answers on films and the scores the scorers
- * gave them. It owns `film_answers` and `ranking_scores`. It trains nothing:
+ * gave them. It owns `answer_events`, `ranking_runs` and `ranking_run_scores`, which are only
+ * ever added to. It trains nothing:
  * that is the `rank-films` workflow with the container job.
  *
  * @example
@@ -14,7 +15,7 @@
 
 export { RankingsService } from './service';
 export { RankingRepository } from './repository';
-export { filmAnswers, rankingScores } from './schema';
+export { answerEvents, rankingRuns, rankingRunScores } from './schema';
 export { ANSWERS } from './model';
-export type { Answer, AnswerName, FilmScore } from './model';
+export type { Answer, AnswerName, FilmScore, RankingRun } from './model';
 export type { RankingStore } from './ports';

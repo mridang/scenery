@@ -29,6 +29,7 @@ These are the shared directories that scenery copies from plumbline: `src/lib`, 
 - `services.ts` is the composition root. It builds every service lazily, so a missing API key fails only the code that needs it. Callers pass the `services()` object by reference and never spread it. `db/` is used only by `services.ts` and tests.
 - `views/<feature>/` holds React views, each with a barrel that does not re-export another feature's views. Views import module barrels and workflow types. Modules and workflows never import a view. A view never imports `@/app`.
 - `scoring/` holds what a film ranking is computed from, as pure classes with no database. A new scorer is an entry in `SCORER_IDS` and its ranker in `src/container/job.ts`.
+- Ranking history is append-only: `answer_events`, `ranking_runs` and `ranking_run_scores` are never updated or deleted, and do not reference `movies`. `film_answers` and `ranking_scores` are unused and kept.
 - `src/container` is the ranking container: its `Dockerfile` and the job `npm run build:ranker` bundles into it. `src/workflows/ranker.ts` is the Worker's side of it.
 - Controllers that call `services()` live next to their routes in `src/app`, as `_controller.ts`.
 - The Cloudflare Workflow classes in `src/workflows` are entry points, not domain workflows. Their class names, step names and sleeps must not change. `src/domain/worker-extras.ts` re-exports them for the shared `src/worker.ts` and is the one domain file allowed to import them.

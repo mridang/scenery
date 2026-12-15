@@ -38,10 +38,27 @@ describe('RankingsService', () => {
     expect(await rankings.answers()).toEqual(new Map<string, number>());
   });
 
-  it('records a scorer’s scores', async () => {
+  it('records a run', async () => {
     const rankings = service();
-    await rankings.record('a', [{ imdbId: 'tt1', score: 4 }]);
+    await rankings.record(
+      {
+        scorer: 'a',
+        version: 'v',
+        settings: 's',
+        answersThrough: 0,
+        input: {},
+      },
+      [{ imdbId: 'tt1', score: 4 }],
+    );
 
     expect(await rankings.scores('a')).toEqual(new Map([['tt1', 4]]));
+  });
+
+  it('says where the answer history ends', async () => {
+    const rankings = service();
+    await rankings.answer('tt1', 'want');
+    await rankings.retract('tt1');
+
+    expect(await rankings.lastAnswerId()).toBe(2);
   });
 });

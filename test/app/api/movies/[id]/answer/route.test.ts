@@ -46,7 +46,9 @@ const request = (
 
 const answers = (): unknown[] =>
   raw
-    .prepare('SELECT answer FROM film_answers')
+    .prepare(
+      'SELECT answer FROM answer_events WHERE id IN (SELECT MAX(id) FROM answer_events GROUP BY imdb_id) AND answer IS NOT NULL',
+    )
     .all()
     .map((row) => row['answer']);
 

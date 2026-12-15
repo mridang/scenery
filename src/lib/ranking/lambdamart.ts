@@ -8,14 +8,8 @@
 
 import lightgbm from '@wlearn/lightgbm';
 
+import { LAMBDAMART } from '.';
 import type { FeatureRow, Ranker, RankingData } from '.';
-
-/** Small trees, because the labels number in the hundreds at most. */
-const PARAMETERS =
-  'objective=lambdarank num_leaves=7 learning_rate=0.05 min_data_in_leaf=5 seed=1 num_threads=1 verbosity=-1 deterministic=true';
-
-/** How many trees are grown. */
-const ROUNDS = 100;
 
 /** LightGBM's code for 32-bit integers, the type of a group's size. */
 const INT32 = 2;
@@ -31,7 +25,7 @@ export class LambdaMartRanker implements Ranker {
       this.flatten(rows),
       rows.length,
       columns,
-      PARAMETERS,
+      LAMBDAMART.parameters,
     );
     dataset.setLabel(Float32Array.from(labels));
 
@@ -55,8 +49,8 @@ export class LambdaMartRanker implements Ranker {
       throw new Error(wasm.UTF8ToString(wasm._wl_lgb_get_last_error()));
     }
 
-    const booster = new lightgbm.Booster(dataset.handle, PARAMETERS);
-    this.grow(booster, ROUNDS);
+    const booster = new lightgbm.Booster(dataset.handle, LAMBDAMART.parameters);
+    this.grow(booster, LAMBDAMART.rounds);
     const scores = Array.from(
       booster.predict(this.flatten(candidates), candidates.length, columns),
     );

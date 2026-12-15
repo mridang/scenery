@@ -9,12 +9,13 @@
 import { databases, runtime } from '@/lib/cloudflare';
 import {
   fetchAttempts,
-  filmAnswers,
+  answerEvents,
   movies,
   operations,
   pageSnapshots,
   pushSubscriptions,
-  rankingScores,
+  rankingRuns,
+  rankingRunScores,
   releases,
   sources,
   tmdbGenres,
@@ -27,12 +28,13 @@ import type { Database as GenericDatabase } from '@/lib/cloudflare';
 
 const schema = {
   fetchAttempts,
-  filmAnswers,
+  answerEvents,
   movies,
   operations,
   pageSnapshots,
   pushSubscriptions,
-  rankingScores,
+  rankingRuns,
+  rankingRunScores,
   releases,
   sources,
   tmdbGenres,

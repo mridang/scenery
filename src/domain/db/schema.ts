@@ -14,7 +14,11 @@
 export { movies, releases } from '../modules/movies/schema';
 export { operations } from '../modules/operations/schema';
 export { pushSubscriptions } from '../modules/push/schema';
-export { filmAnswers, rankingScores } from '../modules/rankings/schema';
+export {
+  answerEvents,
+  rankingRuns,
+  rankingRunScores,
+} from '../modules/rankings/schema';
 export {
   fetchAttempts,
   pageSnapshots,

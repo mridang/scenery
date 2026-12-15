@@ -6,7 +6,7 @@
  */
 
 import { ANSWERS } from './model';
-import type { Answer, AnswerName, FilmScore } from './model';
+import type { Answer, AnswerName, FilmScore, RankingRun } from './model';
 import type { RankingStore } from './ports';
 
 /** Keeps the owner's answers and the scorers' scores. */
@@ -16,12 +16,17 @@ export class RankingsService {
    */
   public constructor(private readonly store: RankingStore) {}
 
-  /** Every answer, by film. */
+  /** The answer each film has now. */
   public async answers(): Promise<ReadonlyMap<string, Answer>> {
     return this.store.answers();
   }
 
-  /** Set or replace the answer on a film. */
+  /** Where the answer history ends now. */
+  public async lastAnswerId(): Promise<number> {
+    return this.store.lastAnswerId();
+  }
+
+  /** Answer a film; earlier answers are kept. */
   public async answer(imdbId: string, name: AnswerName): Promise<void> {
     await this.store.saveAnswer(
       imdbId,
@@ -32,19 +37,19 @@ export class RankingsService {
 
   /** Take an answer back; false when there was none. */
   public async retract(imdbId: string): Promise<boolean> {
-    return this.store.removeAnswer(imdbId);
+    return this.store.removeAnswer(imdbId, new Date().toISOString());
   }
 
-  /** One scorer's scores, by film. */
+  /** The scores of a scorer's latest run, by film. */
   public async scores(scorer: string): Promise<ReadonlyMap<string, number>> {
     return this.store.scores(scorer);
   }
 
-  /** Keep what a scorer returned. */
+  /** Keep a run; earlier runs are kept. */
   public async record(
-    scorer: string,
+    run: RankingRun,
     scores: readonly FilmScore[],
   ): Promise<void> {
-    await this.store.saveScores(scorer, scores, new Date().toISOString());
+    await this.store.saveRun(run, scores, new Date().toISOString());
   }
 }
