@@ -5,6 +5,9 @@
 // declared here.
 
 interface CloudflareEnv extends Cloudflare.Env {
+  /** The ranking container, typed with its class so its methods can be called. */
+  // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- a top-level import would make this global file a module
+  RANKER: DurableObjectNamespace<import('./src/workflows/ranker').Ranker>;
   CRON_SECRET?: string;
   SCRAPINGANT_API_KEY: string;
   TMDB_API_KEY: string;

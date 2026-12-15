@@ -1,13 +1,20 @@
+import { cookies } from 'next/headers';
+
 import {
   BUDGET_BYTES,
   ReadCatalog,
+  ReadWeakFilms,
   ViewOptionsParser,
 } from '@/domain/workflows';
+import { SCORER_IDS } from '@/domain/scoring';
+import { OWNER_COOKIE } from '@/domain/http/site';
 import { services } from '@/domain/services';
+import { runtime } from '@/lib/cloudflare';
 
 import { jsonLdText, landingJsonLd } from '@/domain/seo';
 
 import { SiteFooter, SiteHeader } from '@/domain/views/site';
+import { OwnerSession } from '../auth/_owner';
 
 import { ComingSoon } from './_components/coming-soon';
 import { FilterBar } from './_components/filter-bar';
@@ -16,6 +23,7 @@ import { MovieGrid } from './_components/movie-grid';
 import { PlanView } from './_components/plan-view';
 import { buildQuery } from './_lib/format';
 import { torrentState } from './_lib/movie-style';
+import { rankedMovies } from './_lib/ranking';
 import type { ScoredMovie } from '@/domain/workflows';
 
 export const dynamic = 'force-dynamic';
@@ -34,16 +42,29 @@ export default async function Home({
     layout?: string;
     q?: string;
     page?: string;
+    weak?: string;
   }>;
 }>) {
-  const opts = new ViewOptionsParser().parsePageViewOptions(await searchParams);
+  const params = await searchParams;
+  const opts = new ViewOptionsParser().parsePageViewOptions(params);
+  const showAll = params.weak === 'show';
 
-  const catalog = ReadCatalog.fromDatabase(services().db);
-  const [viewResult, langs, lastUpdate] = await Promise.all([
-    catalog.view({ lang: opts.lang, sort: opts.sort, view: opts.view }),
-    catalog.languageCounts(),
-    catalog.lastUpdate(),
-  ]);
+  const { db, rankings } = services();
+  const catalog = ReadCatalog.fromDatabase(db);
+  const [viewResult, langs, lastUpdate, scores, answers, weak, owner] =
+    await Promise.all([
+      catalog.view({ lang: opts.lang, sort: opts.sort, view: opts.view }),
+      catalog.languageCounts(),
+      catalog.lastUpdate(),
+      rankings.scores(SCORER_IDS[0]),
+      rankings.answers(),
+      new ReadWeakFilms(db).read(),
+      cookies().then(async (jar) =>
+        new OwnerSession(runtime.env().CRON_SECRET).isOwner(
+          jar.get(OWNER_COOKIE)?.value,
+        ),
+      ),
+    ]);
 
   // Async Server Component rendered once per request, so reading the wall clock here is deterministic for the render.
   // eslint-disable-next-line react-hooks/purity -- async Server Component rendered per request, so reading the clock is the intent; the rule targets client components and has no server-component exemption
@@ -61,6 +82,7 @@ export default async function Home({
     view: opts.view,
     status: opts.status,
     layout: opts.layout,
+    ...(showAll ? { weak: 'show' } : {}),
   };
 
   if (opts.view === 'plan') {
@@ -87,18 +109,31 @@ export default async function Home({
     );
   }
 
+  // Skipped and weak films leave the home page, the hero and the rail; with
+  // learned scores, the "score" sort follows them.
+  const movies = rankedMovies(viewResult.movies, {
+    scores,
+    answers,
+    weak,
+    showAll,
+    byScore: opts.pageSort === 'score',
+  });
+
+  // Only the owner gets the answers, and with them the buttons.
+  const ownerAnswers = owner ? { answers } : {};
+
   // Catalog view: apply the page-only filters (status / search / 'rating'
   // sort) on the SQL-ordered list. Status uses the same state machine the
   // cards render, so the filter labels and the dot indicators agree.
-  const filtered = applyPageFilters(viewResult.movies, opts);
+  const filtered = applyPageFilters(movies, opts);
 
-  const heroSlate = pickHeroSlate(viewResult.movies, nowMs);
-  const comingSoon = pickComingSoon(viewResult.movies, nowMs);
+  const heroSlate = pickHeroSlate(movies, nowMs);
+  const comingSoon = pickComingSoon(movies, nowMs);
   const comingSoonHref = `/${buildQuery({
     ...hiddenParams,
     status: 'pending',
   })}`;
-  const withTorrents = viewResult.movies.filter(
+  const withTorrents = movies.filter(
     (movie) =>
       movie.row.torrent_status === 'success' &&
       (movie.row.torrent_count ?? 0) > 0,
@@ -127,7 +162,7 @@ export default async function Home({
         <FilterBar
           opts={opts}
           langs={langs}
-          total={viewResult.movies.length}
+          total={movies.length}
           withTorrents={withTorrents}
           feedHref={feedHref}
         />
@@ -141,6 +176,8 @@ export default async function Home({
           <MovieGrid
             movies={filtered.slice(0, opts.page * PAGE_SIZE)}
             layout={opts.layout}
+            scores={scores}
+            {...ownerAnswers}
           />
         )}
         {filtered.length > opts.page * PAGE_SIZE ? (
@@ -159,8 +196,8 @@ export default async function Home({
 
       <SiteFooter
         count={filtered.length}
-        total={viewResult.movies.length}
-        avgScore={averageScore(viewResult.movies)}
+        total={movies.length}
+        avgScore={averageScore(movies)}
         lastUpdate={lastUpdate}
         nowMs={nowMs}
       />

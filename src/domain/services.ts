@@ -20,6 +20,7 @@ import { TmdbClient } from './adapters/tmdb/client';
 import { database, databaseFrom } from './db/client';
 import { MovieRepository, MoviesService } from './modules/movies';
 import { OperationRepository, OperationsService } from './modules/operations';
+import { RankingRepository, RankingsService } from './modules/rankings';
 import { WebPushSender } from './adapters/webpush/send';
 import { PushService, PushSubscriptionRepository } from './modules/push';
 import { SourcesRepository, SourcesService } from './modules/sources';
@@ -68,6 +69,8 @@ export interface Services {
   /** The films' OMDb ratings. */
   readonly omdb: OmdbService;
   readonly torrents: TorrentsService;
+  /** The owner's answers and the scorers' scores. */
+  readonly rankings: RankingsService;
   readonly torrentProviders: TorrentProviders;
   readonly push: PushService;
   readonly operations: OperationsService;
@@ -137,6 +140,9 @@ export function servicesFor(env: CloudflareEnv, db: Database): Services {
             ratings.merge(imdbId, result, nowIso),
         },
       );
+    },
+    get rankings() {
+      return new RankingsService(new RankingRepository(db));
     },
     get torrents() {
       return new TorrentsService(new TorrentRepository(db));

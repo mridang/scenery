@@ -17,4 +17,5 @@ export type { ScrapeWorkflowParams } from './scrape';
 export { MovieWorkflow } from './movie';
 export type { MovieWorkflowParams } from './movie';
 export { NotifyWorkflow } from './notify';
+export { JobIo, Ranker } from './ranker';
 export type { NotifyWorkflowParams } from './notify';

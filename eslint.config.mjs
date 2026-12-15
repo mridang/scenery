@@ -11,6 +11,7 @@ const MODULES = [
   'operations',
   'people',
   'push',
+  'rankings',
   'sources',
   'tmdb',
   'torrents',

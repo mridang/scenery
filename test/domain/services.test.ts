@@ -18,6 +18,7 @@ describe('servicesFor', () => {
     expect(services.operations).toBeDefined();
     expect(services.push).toBeDefined();
     expect(services.movies).toBeDefined();
+    expect(services.rankings).toBeDefined();
   });
 
   it('refuses to build a client whose API key is missing', () => {

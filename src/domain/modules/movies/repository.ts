@@ -22,6 +22,16 @@ export class MovieRepository implements MoviesStore {
    */
   public constructor(private readonly db: Database) {}
 
+  /** Whether the film exists: one primary key lookup. */
+  public async has(imdbId: string): Promise<boolean> {
+    const row = await this.db
+      .select({ imdbId: movies.imdb_id })
+      .from(movies)
+      .where(eq(movies.imdb_id, imdbId))
+      .get();
+    return row !== undefined;
+  }
+
   /**
    * Writes the film, the release and the film's refreshed newest post time in
    * one batch, so a film never shows a stale newest time.

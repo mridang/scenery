@@ -95,3 +95,54 @@ describe('ScrapeWorkflow refresh', () => {
     ]);
   });
 });
+
+describe('ScrapeWorkflow ranking', () => {
+  const run = async (ranking: () => Promise<number>) => {
+    const names: string[] = [];
+    const step = {
+      do: async (name: string) => {
+        names.push(name);
+        if (name.startsWith('rank:')) {
+          return ranking();
+        }
+        return name.startsWith('list-') ? [] : {};
+      },
+      sleep: async () => undefined,
+    };
+    const env = { TMDB_API_KEY: '', SCRAPINGANT_API_KEY: 'k', DB: {} };
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- only the bindings read before the first step are needed
+    const workflow = new ScrapeWorkflow({} as never, env as never);
+    const result = await workflow.run(
+      {
+        payload: { pageNumbers: [] },
+        timestamp: new Date(),
+        instanceId: 'run-9',
+        workflowName: 'scrape',
+      },
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the step answers by name, so no callback reaches a service
+      step as never,
+    );
+    return { names, result };
+  };
+
+  it('ranks last and reports how many films were scored', async () => {
+    const { names, result } = await run(async () => 628);
+
+    expect(names.at(-1)).toBe('rank:lambdamart');
+    expect(result).toMatchObject({ ranked: 628 });
+  });
+
+  it('logs a ranking that fails and finishes the run', async () => {
+    const error = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+
+    const { result } = await run(async () => {
+      throw new Error('no container');
+    });
+
+    expect(result).toMatchObject({ ranked: 0 });
+    expect(String(error.mock.calls[0]?.[0])).toContain('ranking.failed');
+    error.mockRestore();
+  });
+});

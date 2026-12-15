@@ -13,6 +13,8 @@ import type { ReleaseInput } from './model';
  * @public
  */
 export interface MoviesStore {
+  /** Whether a film with this IMDb id exists. */
+  has(imdbId: string): Promise<boolean>;
   /**
    * Stores one release together with its parent film and refreshes the film's
    * newest post time, as one atomic batch.

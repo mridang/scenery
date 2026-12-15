@@ -77,4 +77,10 @@ const extraHandlers: Partial<ExportedHandler<CloudflareEnv>> = {
 
 export default extraHandlers;
 
-export { ScrapeWorkflow, NotifyWorkflow, MovieWorkflow } from '@/workflows';
+export {
+  ScrapeWorkflow,
+  NotifyWorkflow,
+  MovieWorkflow,
+  Ranker,
+  JobIo,
+} from '@/workflows';
