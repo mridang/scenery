@@ -8,7 +8,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { RankFilms } from '@/domain/workflows';
 import { RankingsService } from '@/domain/modules/rankings';
-import type { Answer, FilmScore } from '@/domain/modules/rankings';
+import type { Answer, FilmScore, RankingRun } from '@/domain/modules/rankings';
 import type { ScoringFilm } from '@/domain/scoring';
 import type { RankingData } from '@/lib/ranking';
 
@@ -45,6 +45,7 @@ const answers = new Map<string, Answer>([
 
 const setUp = (given: ReadonlyMap<string, Answer>, returned = ids.length) => {
   const saved: FilmScore[] = [];
+  const runs: RankingRun[] = [];
   const asked: RankingData[] = [];
   const rankFilms = new RankFilms(
     new RankingsService({
@@ -52,7 +53,9 @@ const setUp = (given: ReadonlyMap<string, Answer>, returned = ids.length) => {
       saveAnswer: async () => undefined,
       removeAnswer: async () => false,
       scores: async () => new Map<string, never>(),
-      saveScores: async (_scorer, scores) => {
+      lastAnswerId: async () => 7,
+      saveRun: async (run, scores) => {
+        runs.push(run);
         saved.push(...scores);
       },
     }),
@@ -63,8 +66,9 @@ const setUp = (given: ReadonlyMap<string, Answer>, returned = ids.length) => {
         return Array.from({ length: returned }, (_, index) => index);
       },
     },
+    'release-1',
   );
-  return { rankFilms, saved, asked };
+  return { rankFilms, saved, asked, runs };
 };
 
 describe('RankFilms', () => {
@@ -75,6 +79,20 @@ describe('RankFilms', () => {
     expect(asked[0]!.labels).toHaveLength(20);
     expect(asked[0]!.candidates).toHaveLength(30);
     expect(saved[29]).toEqual({ imdbId: 'tt29', score: 29 });
+  });
+
+  it('records what the run was made from', async () => {
+    const { rankFilms, runs, asked } = setUp(answers);
+
+    await rankFilms.run('lambdamart', new Date());
+
+    expect(runs[0]).toMatchObject({
+      scorer: 'lambdamart',
+      version: 'release-1',
+      answersThrough: 7,
+      settings: expect.stringContaining('rounds=100'),
+      input: { films: ids, rows: asked[0]!.rows },
+    });
   });
 
   it('does nothing with too few answers', async () => {

@@ -6,6 +6,8 @@
  */
 
 import {
+  blob,
+  index,
   integer,
   primaryKey,
   real,
@@ -15,21 +17,40 @@ import {
 
 import type { Answer } from './model';
 
-/** The owner's answer on a film: 0 skip, 1 maybe, 2 want. */
-export const filmAnswers = sqliteTable('film_answers', {
-  imdb_id: text('imdb_id').primaryKey(),
-  answer: integer('answer').$type<Answer>().notNull(),
-  answered_at: text('answered_at').notNull(),
-});
-
-/** What each scorer last thought of each film. */
-export const rankingScores = sqliteTable(
-  'ranking_scores',
+/** Every answer the owner gave, in order; a null answer takes it back. */
+export const answerEvents = sqliteTable(
+  'answer_events',
   {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    imdb_id: text('imdb_id').notNull(),
+    answer: integer('answer').$type<Answer>(),
+    answered_at: text('answered_at').notNull(),
+  },
+  (table) => [index('answer_events_film_idx').on(table.imdb_id, table.id)],
+);
+
+/** One ranking by one scorer, with what it was made from. */
+export const rankingRuns = sqliteTable(
+  'ranking_runs',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
     scorer: text('scorer').notNull(),
+    ranked_at: text('ranked_at').notNull(),
+    version: text('version'),
+    settings: text('settings'),
+    answers_through: integer('answers_through'),
+    input: blob('input'),
+  },
+  (table) => [index('ranking_runs_scorer_idx').on(table.scorer, table.id)],
+);
+
+/** What each run thought of each film. */
+export const rankingRunScores = sqliteTable(
+  'ranking_run_scores',
+  {
+    run_id: integer('run_id').notNull(),
     imdb_id: text('imdb_id').notNull(),
     score: real('score').notNull(),
-    ranked_at: text('ranked_at').notNull(),
   },
-  (table) => [primaryKey({ columns: [table.scorer, table.imdb_id] })],
+  (table) => [primaryKey({ columns: [table.run_id, table.imdb_id] })],
 );

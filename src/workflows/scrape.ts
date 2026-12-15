@@ -168,9 +168,14 @@ export class ScrapeWorkflow extends WorkflowEntrypoint<
             const ranker = this.env.RANKER.get(
               this.env.RANKER.idFromName(scorer),
             );
-            return new RankFilms(rankings, new ReadRankingFilms(db), {
-              run: async (id, data) => ranker.run({ scorer: id, ...data }),
-            }).run(scorer, new Date());
+            return new RankFilms(
+              rankings,
+              new ReadRankingFilms(db),
+              {
+                run: async (id, data) => ranker.run({ scorer: id, ...data }),
+              },
+              this.env.CF_VERSION_METADATA.id,
+            ).run(scorer, new Date());
           },
         );
         return acc + scored;

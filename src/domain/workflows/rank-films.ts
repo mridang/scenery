@@ -2,11 +2,11 @@
  * @packageDocumentation
  *
  * Ranks every film with one scorer: builds the feature rows from the films and
- * the owner's answers, has the runner train and score them, and keeps the
- * scores. With too few answers it does nothing.
+ * the owner's answers, has the runner train and score them, and adds the run
+ * with its input and scores. With too few answers it does nothing.
  */
 
-import { FilmFeatures, TrainingRule } from '@/domain/scoring';
+import { FilmFeatures, SCORER_SETTINGS, TrainingRule } from '@/domain/scoring';
 import type { RankingsService } from '@/domain/modules/rankings';
 import type { RankingData } from '@/lib/ranking';
 import type { ScorerId, ScoringFilm, ScoringPerson } from '@/domain/scoring';
@@ -25,11 +25,12 @@ export interface RankingRunner {
 
 /** Scores all films and records the result. */
 export class RankFilms {
-  /** Scores from the films and answers, through the runner. */
+  /** Scores from the films and answers, through the runner, as `version`. */
   public constructor(
     private readonly rankings: RankingsService,
     private readonly source: RankingFilms,
     private readonly runner: RankingRunner,
+    private readonly version: string,
   ) {}
 
   /**
@@ -38,6 +39,7 @@ export class RankFilms {
    * @returns How many films were scored; 0 when there is too little to learn from.
    */
   public async run(scorer: ScorerId, now: Date): Promise<number> {
+    const answersThrough = await this.rankings.lastAnswerId();
     const [answers, films] = await Promise.all([
       this.rankings.answers(),
       this.source.films(),
@@ -50,18 +52,25 @@ export class RankFilms {
     }
     const features = new FilmFeatures(films, await this.source.people(), now);
     const all = films.map((film) => film.imdbId);
-    const scores = await this.runner.run(scorer, {
+    const data: RankingData = {
       rows: features.matrix(labelled, answers),
       labels,
       candidates: features.matrix(all, answers),
-    });
+    };
+    const scores = await this.runner.run(scorer, data);
     if (scores.length !== all.length) {
       throw new Error(
         `${scorer} returned ${scores.length} scores for ${all.length} films`,
       );
     }
     await this.rankings.record(
-      scorer,
+      {
+        scorer,
+        version: this.version,
+        settings: SCORER_SETTINGS[scorer],
+        answersThrough,
+        input: { labelled, films: all, ...data },
+      },
       all.map((imdbId, index) => ({ imdbId, score: scores[index]! })),
     );
     return all.length;
