@@ -29,9 +29,19 @@ interface UniformCardProps {
 }
 
 interface MosaicCardProps extends UniformCardProps {
-  /** When true, render the larger 2×2 mosaic variant (top-by-votes). */
-  readonly big?: boolean;
+  /** How large the tile is; small when not given. */
+  readonly size?: TileSize;
 }
+
+/** The sizes of a mosaic tile. */
+export type TileSize = 'small' | 'medium' | 'big';
+
+/** The class, poster step and title size of each tile size. */
+const TILES = {
+  small: { className: '', poster: 'w500', title: '13px' },
+  medium: { className: 'scn-medium', poster: 'w780', title: '16px' },
+  big: { className: 'scn-big', poster: 'w780', title: '20px' },
+} as const;
 
 /**
  * The uniform-grid variant: bordered card with a 2:3 poster on top and
@@ -193,21 +203,21 @@ export function MovieCardUniform({ movie, actions }: UniformCardProps) {
 /**
  * The mosaic-grid variant: a full-bleed poster tile with all the same
  * signals (score, status, studios, title, meta, ratings) overlaid at
- * the bottom against a gradient. `big` upgrades it to a 2×2 hero tile
- * for the top-by-votes titles {@link MovieGrid} distributes through
- * the layout.
+ * the bottom against a gradient. {@link MovieGrid} picks the `size`.
  */
 export function MovieCardMosaic({
   movie,
-  big = false,
+  size = 'small',
   actions,
 }: MosaicCardProps) {
   const { row, genres, cast, score, tier, studios } = movie;
   const title = row.tmdb_title ?? row.latest_release_title ?? row.imdb_id;
   const state = torrentState(movie);
-  // Mosaic tiles are ~168 CSS px (small) and ~336 CSS px (big). Pick the
-  // next-larger TMDB step so 2× / 3× displays don't have to upscale.
-  const poster = posterUrl(row.poster_path, big ? 'w780' : 'w500');
+  const tile = TILES[size];
+  const big = size === 'big';
+  // Mosaic tiles are ~168, ~260 and ~352 CSS px wide. Pick a larger TMDB
+  // step so 2× / 3× displays do not have to upscale.
+  const poster = posterUrl(row.poster_path, tile.poster);
   const stColor = statusColor(state);
   const topRight = topRightLabel(state, row.best_quality);
   const runtime = formatRuntime(row.runtime);
@@ -227,7 +237,7 @@ export function MovieCardMosaic({
 
   return (
     <div
-      className={`scn-tile ${big ? 'scn-big' : ''} block overflow-hidden rounded text-[#f4f4f5] shadow-[0_6px_18px_-10px_rgba(0,0,0,0.45)] transition-transform duration-200 hover:scale-[1.012]`}
+      className={`scn-tile ${tile.className} block overflow-hidden rounded text-[#f4f4f5] shadow-[0_6px_18px_-10px_rgba(0,0,0,0.45)] transition-transform duration-200 hover:scale-[1.012]`}
       style={{ background: '#2a2a2e' }}
     >
       {/* Stretched IMDb link covers the whole tile; the magnet badge
@@ -300,7 +310,7 @@ export function MovieCardMosaic({
         ) : null}
         <div
           className="truncate leading-[1.2] font-semibold tracking-[-0.01em]"
-          style={{ fontSize: big ? '20px' : '13px' }}
+          style={{ fontSize: tile.title }}
         >
           {title}
         </div>
