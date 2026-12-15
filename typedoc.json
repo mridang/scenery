@@ -1,0 +1,11 @@
+{
+  "entryPoints": ["src/domain/modules/*/index.ts", "src/domain/workflows/index.ts"],
+  "tsconfig": "tsconfig.json",
+  "basePath": ".",
+  "out": "build/docs",
+  "skipErrorChecking": true,
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "readme": "none",
+  "logLevel": "Warn"
+}
